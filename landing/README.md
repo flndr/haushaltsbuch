@@ -180,13 +180,10 @@ Tests und `data/` fasst er nicht an. Dass die Seite dort in einem Unterordner li
    `https://<user>.github.io/<repo>/`, mit eigener Domain (Settings → Pages → Custom domain) diese, z. B.
    `https://www.example.org/`.
 
-**Veröffentlicht wird nur ohne Platzhalter.** Der Workflow lässt nach `bun install --frozen-lockfile` zuerst
-`bun run check` laufen. Steht noch ein Platzhalter wie `[YOUR NAME]` in `src/site.ts`, bricht er dort ab und
-veröffentlicht nichts: Der Lauf ist rot, die Liste steht im Log und in der Zusammenfassung des Laufs. Erst danach
-folgen `bun run typecheck`, `bun run build`, das Hochladen von `dist/` und das Veröffentlichen. Bis alle Platzhalter
-ersetzt sind, endet also jeder Lauf rot (GitHub meldet das je nach Einstellung per Mail). Vorgehen: Platzhalter
-ersetzen (siehe „Platzhalter ersetzen“), `bun run check` meldet „Keine Platzhalter mehr.“, committen, nach
-`develop` pushen.
+Der Workflow führt nach `bun install --frozen-lockfile` `bun run typecheck` und `bun run build` aus, lädt `dist/`
+hoch und veröffentlicht. Platzhalter prüft er nicht: Was in `src/site.ts` steht, geht so online. Vor dem Pushen also
+selbst `bun run check` laufen lassen (meldet „Keine Platzhalter mehr.“), wenn nichts wie `[YOUR NAME]` sichtbar
+sein soll.
 
 **Von Hand starten:** auf GitHub unter **Actions → „Landingpage auf GitHub Pages“ → Run workflow**, Branch
 `develop`, oder mit `gh workflow run landing-pages.yml --ref develop`. Veröffentlichen darf GitHub standardmäßig nur

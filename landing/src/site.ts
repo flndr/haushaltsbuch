@@ -5,31 +5,27 @@
 import type { L } from './i18n.ts';
 
 /** Name, wie er oben links, im Helden und im Seitenfuß steht. */
-const name = '[YOUR NAME]';
+const name = 'Tom Flander';
 
 export const site = {
   name,
   /** Jahr des Projekts (Helden-Zeile und Seitenfuß), nicht automatisch das aktuelle. */
-  year: '[YEAR]',
+  year: '2026',
   /** Quelltext, z. B. https://github.com/<name>/haushaltsbuch */
-  sourceUrl: '[GITHUB LINK]',
+  sourceUrl: 'https://github.com/flndr/haushaltsbuch',
   /** Eigene Website mit weiteren Projekten (auch der Name oben links führt dorthin). */
-  portfolioUrl: '[PORTFOLIO LINK]',
+  portfolioUrl: 'https://github.com/flndr',
   /** E-Mail-Adresse (wird zu mailto:) oder eine Kontaktseite (https://…). */
-  contact: '[EMAIL]',
+  contact: 'https://github.com/flndr',
   /** Adresse, unter der diese Seite erreichbar ist, mit / am Ende. Für Open Graph, Twitter und canonical. */
-  pageUrl: '[PAGE URL]',
+  pageUrl: 'https://flndr.github.io/haushaltsbuch/',
   /** Vorschaubild beim Teilen, relativ zu pageUrl. */
   ogImage: 'screens/desktop-uebersicht.webp',
 
   /** Einleitung im Helden, in der Stimme des Besitzers. **fett** wird fett gesetzt. */
   lead: {
-    // [PLEASE CHECK] Die englische Einleitung ist in deiner Stimme geschrieben (Text aus der Vorschau). Lesen,
-    // anpassen und dann diese Zeile mit der Markierung löschen.
-    en: 'I wanted to know what our household spends its money on, without typing in receipts. **Haushaltsbuch** (German for household ledger) reads them with a vision model and asks only when unsure.',
-    // [BITTE PRÜFEN] Die deutsche Einleitung ist ebenfalls in deiner Stimme geschrieben (neu, nicht aus der Vorschau).
-    // Lesen, anpassen und dann diese Zeile mit der Markierung löschen.
-    de: 'Ich wollte wissen, wofür unser Haushalt sein Geld ausgibt, ohne Kassenzettel abzutippen. Das **Haushaltsbuch** liest sie mit einem Vision-Modell und fragt nur nach, wenn es sich nicht sicher ist.',
+    en: "I wanted to know where our household's money goes, without typing in receipts. **Haushaltsbuch** (German for household ledger) reads them with a vision model and only asks when it is unsure. The more receipts it has, the more it shows: trends across the months, a health analysis of the shopping and a forecast for the current month.",
+    de: 'Ich wollte wissen, wofür unser Haushalt sein Geld ausgibt, ohne Kassenzettel abzutippen. Das **Haushaltsbuch** liest sie mit einem Vision-Modell und fragt nur nach, wenn es unsicher ist. Je mehr Bons es kennt, desto mehr zeigt es: den Verlauf über die Monate, eine Gesundheitsanalyse der Einkäufe und eine Prognose für den laufenden Monat.',
   } satisfies L,
 
   /** Titel des Browser-Tabs und beim Teilen (index.html bekommt den englischen, siehe README „Sprachen“). */

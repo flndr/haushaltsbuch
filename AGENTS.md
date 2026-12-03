@@ -319,7 +319,7 @@ Commit in `landing/` `bun run typecheck` und `bun run build` laufen (mit Speiche
 nicht von `landing/` ab und umgekehrt; Schriften und Farben sind Kopien aus `web/`.
 
 GitHub Pages: `.github/workflows/landing-pages.yml` veröffentlicht `landing/dist/` bei jedem Push nach `develop`, der
-`landing/` ändert, oder von Hand; `bun run check` ist die Sperre (kein Platzhalter, sonst nichts veröffentlicht),
+`landing/` ändert, oder von Hand (ohne Prüfung auf Platzhalter: vorher selbst `bun run check`),
 Actions nur mit vollem Commit-SHA, `bun-version` dort gleich der lokalen Bun-Version (README der Landingpage).
 
 ## Geheimnisse

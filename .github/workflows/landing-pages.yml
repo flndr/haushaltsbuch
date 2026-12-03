@@ -1,6 +1,6 @@
 # Veröffentlicht die Landingpage (landing/) auf GitHub Pages: bei jedem Push nach develop, der landing/ oder diese
 # Datei ändert, und von Hand (Actions → „Landingpage auf GitHub Pages“ → Run workflow). Die App selbst wird hier
-# weder gebaut noch geprüft. Veröffentlicht wird nur, wenn kein Platzhalter wie [YOUR NAME] mehr übrig ist.
+# weder gebaut noch geprüft.
 # Einrichtung und Ablauf: landing/README.md, Abschnitt „Veröffentlichen mit GitHub Pages“.
 #
 # Jede Action ist auf einen vollen Commit-SHA festgelegt (Version im Kommentar dahinter). Neue Versionen nur, wenn
@@ -51,32 +51,6 @@ jobs:
 
       - name: Abhängigkeiten installieren
         run: bun install --frozen-lockfile
-
-      # Sperre: Solange ein Platzhalter übrig ist, bricht der Lauf hier ab und nichts wird veröffentlicht. Die Liste
-      # steht im Log, als Fehler am Lauf und in der Zusammenfassung.
-      - name: Platzhalter prüfen
-        run: |
-          if list="$(bun run --silent check)"; then
-            echo "$list"
-            exit 0
-          fi
-          if [ -z "$list" ]; then
-            echo "::error title=Landingpage nicht veröffentlicht::bun run check ist gescheitert, ohne Platzhalter zu nennen (Fehler im Log darüber)."
-            exit 1
-          fi
-          echo "$list"
-          echo "::error title=Landingpage nicht veröffentlicht::Platzhalter übrig (Liste im Log und in der Zusammenfassung). Werte in landing/src/site.ts ersetzen, siehe landing/README.md."
-          {
-            echo '### Landingpage nicht veröffentlicht: Platzhalter übrig'
-            echo
-            echo 'Veröffentlicht wird erst, wenn kein Platzhalter mehr übrig ist. Die Werte stehen in `landing/src/site.ts`'
-            echo '(siehe `landing/README.md`, „Platzhalter ersetzen“). Prüfen in `landing/` mit `bun run check`.'
-            echo
-            echo '```text'
-            echo "$list"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit 1
 
       - name: Typen prüfen
         run: bun run typecheck

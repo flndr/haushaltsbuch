@@ -520,9 +520,9 @@ A separate static page that presents the app, with its own `package.json`; see [
 
 **Publishing on GitHub Pages.** The workflow [`.github/workflows/landing-pages.yml`](.github/workflows/landing-pages.yml)
 builds `landing/` and publishes only `landing/dist/` to GitHub Pages, on every push to `develop` that changes
-`landing/` (or the workflow) and on demand (Actions → “Landingpage auf GitHub Pages” → Run workflow). It runs
-`bun run check` first and publishes nothing while a placeholder such as `[YOUR NAME]` is left; the list is in the
-run's log and summary. One-time setup: Settings → Pages → Source “GitHub Actions” (for a private repository GitHub
+`landing/` (or the workflow) and on demand (Actions → “Landingpage auf GitHub Pages” → Run workflow). It does not check
+for placeholders; run `bun run check` in `landing/` before pushing if nothing like `[YOUR NAME]` should go online.
+One-time setup: Settings → Pages → Source “GitHub Actions” (for a private repository GitHub
 Pages needs a paid plan; the page itself is public either way), and set `pageUrl` in `landing/src/site.ts` to
 `https://<user>.github.io/<repo>/`. Details in the section “Veröffentlichen mit GitHub Pages” of
 [`landing/README.md`](landing/README.md).
