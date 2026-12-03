@@ -127,8 +127,8 @@ export const features = {
   design: {
     id: 'design', num: '05',
     label: { en: 'Design', de: 'Gestaltung' },
-    // Geschützte Leerzeichen (\u00a0): der zweite Satz bricht nicht mitten durch.
-    title: { en: 'One hero per screen. Light\u00a0or\u00a0dark.', de: 'Ein Held pro Bildschirm. Hell\u00a0oder\u00a0dunkel.' },
+    // Geschützte Leerzeichen (\u00a0): die Überschrift bricht nicht mitten durch.
+    title: { en: 'Light\u00a0or\u00a0dark.', de: 'Hell\u00a0oder\u00a0dunkel.' },
     body: {
       en: 'Every screen leads with one dark card: one number, one sentence. Colour belongs to the categories; amber means only one thing, this needs you.',
       de: 'Jeder Bildschirm beginnt mit einer dunklen Karte: eine Zahl, ein Satz. Farbe gehört den Kategorien, und Amber heißt nur eines: Das braucht dich.',

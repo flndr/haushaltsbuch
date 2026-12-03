@@ -184,6 +184,8 @@ systemd-run --user --scope --quiet --collect -p MemoryMax=2G -p MemorySwapMax=0 
   Markierung zeigt nur `phone-pruefen`. Unterzeilen und Alt-Texte der Fotos stehen in `landing/src/screens.ts`.
 - Ports: Server 3171/3172, Chromium 9242 (nie 3000 oder 5173).
 
+Jeder Bildschirm im Band „Design“ der Landing-Page ist ein Paar mit gleichem Zustand, hell und `-dunkel` (`desktop-bon`, `phone-uebersicht`, `phone-menue`; das dunkle Menü direkt nach dem hellen, beim selben Stand der Warteschlange).
+
 ## Regeln im Code
 
 - **Sprache:** Oberfläche, Fehlermeldungen, Kommentare und Doku sind deutsch. Bezeichner

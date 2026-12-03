@@ -137,12 +137,6 @@ systemd-run --user --scope --quiet --collect -p MemoryMax=2G -p MemorySwapMax=0 
 systemd-run --user --scope --quiet --collect -p MemoryMax=2G -p MemorySwapMax=0 -- timeout 600 bun scripts/landing-screens.ts
 ```
 
-**Noch offen (Stand 2026-12-03):** Die Paare für das Band „Design“ stehen in `src/screens.ts`, aber
-`desktop-bon.webp` (heller Zwilling von `desktop-bon-dunkel`) und `phone-menue-dunkel.webp` (dunkler Zwilling von
-`phone-menue`) gibt es noch nicht, und `scripts/landing-screens.ts` nimmt sie noch nicht auf. Bis dahin bleibt im Band
-an diesen zwei Stellen die vorhandene Hälfte stehen. Danach neu bauen, im Band beide Stellungen ansehen und die
-Alt-Texte der zwei in `src/screens.ts` prüfen (sie beschreiben bisher ihr Gegenstück).
-
 Fehlt eine Datei, zeigt der Rahmen einen ruhigen Platzhalter mit dem Namen des Bildschirms; die Seite funktioniert
 also auch ohne Fotos. Welche Fotos es gibt, entscheidet `bun run build` (fehlende werden gar nicht erst angefragt):
 nach neuen Fotos also neu bauen. Der Dev-Server lädt die Seite von selbst neu, sobald ein Foto dazukommt.

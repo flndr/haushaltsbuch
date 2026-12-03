@@ -154,16 +154,16 @@ export const screens = {
     ...DESKTOP, file: 'desktop-bon.webp', dark: false, title: 'Bon',
     caption: { en: 'Receipt and photo', de: 'Bon und Foto' },
     alt: {
-      en: 'A long receipt on a desktop, joined from two photos: the lines as read next to the first photo.',
-      de: 'Ein langer Bon am Desktop, aus zwei Fotos zusammengesetzt: die gelesenen Zeilen neben dem ersten Foto.',
+      en: 'A long receipt on a desktop, joined from two photos: total with “Summe stimmt”, category totals and every line as read, next to the first photo.',
+      de: 'Ein langer Bon am Desktop, aus zwei Fotos zusammengesetzt: Summe mit „Summe stimmt“, Beträge je Kategorie und jede gelesene Zeile neben dem ersten Foto.',
     },
   },
   'phone-menue-dunkel': {
     ...PHONE, file: 'phone-menue-dunkel.webp', dark: true, title: 'Menü, dunkel',
     caption: { en: 'Full-screen menu, dark mode', de: 'Über den ganzen Bildschirm, dunkel' },
     alt: {
-      en: 'The same full-screen menu on a phone in dark mode.',
-      de: 'Dasselbe Menü am Handy im Dunkelmodus.',
+      en: 'The full-screen menu on a phone in dark mode: “Prüfen” with 3 open questions, the queue reading 2 of 5 photos, and every page of the app.',
+      de: 'Das Menü über den ganzen Bildschirm am Handy im Dunkelmodus: „Prüfen“ mit 3 offenen Fragen, die Warteschlange liest 2 von 5 Fotos, dazu alle Seiten der App.',
     },
   },
   'desktop-bon-dunkel': {

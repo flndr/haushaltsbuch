@@ -81,6 +81,7 @@ const last12 = `von=${shiftMonths(monthFrom, -12)}&bis=${new Date(Date.parse(`${
 const all = `von=${meta.start.slice(0, 8)}01&bis=${monthTo}`
 
 const DASHBOARD_READY = `document.querySelector('.ov-hero .hero-big .amount') && document.querySelector('.ov-mc-box') && document.querySelector('.ov-cats .tiles')`
+const BON_READY = `document.querySelector('.bn-hero .hero-big') && document.querySelector('.bn-shots img')`
 
 // ---- Die Aufnahmen ----------------------------------------------------------------------------------------
 
@@ -187,12 +188,20 @@ const SCREENS: Screen[] = [
     url: '/prognosen',
     ready: `document.querySelector('.ov-hero .hero-big') && document.querySelector('.fc-chart svg')`,
   },
+  // Band „Design“ der Landing-Page: Jeder Bildschirm dort gibt es hell und dunkel, als Paar mit gleichem Zustand (nur
+  // die Darstellung unterscheidet sich); der Regler im Band wechselt alle zugleich.
+  {
+    name: 'desktop-bon',
+    device: 'desktop',
+    url: `/bons/${meta.screens.longReceiptId}`,
+    ready: BON_READY,
+  },
   {
     name: 'desktop-bon-dunkel',
     device: 'desktop',
     dark: true,
     url: `/bons/${meta.screens.longReceiptId}`,
-    ready: `document.querySelector('.bn-hero .hero-big') && document.querySelector('.bn-shots img')`,
+    ready: BON_READY,
   },
   // Zuletzt, während Fotos gelesen werden: lädt fünf Fotos hoch (die Kopie ändert sich danach)
   {
@@ -200,15 +209,15 @@ const SCREENS: Screen[] = [
     device: 'phone',
     url: `/auswertung?${year}`,
     ready: DASHBOARD_READY,
-    steps: async ({ page, base }) => {
-      await uploadQueuePhotos(base)
-      await page.click('header button.hd-menu', true)
-      // Prüfen mit „3 offen“, Warteschlange mit drehendem Bogen „2 von 5“
-      await page.waitFor(
-        `/2 von 5/.test(document.querySelector('dialog.pn-menu[open] .pn-run')?.textContent ?? '') && /3 offen/.test(document.querySelector('dialog.pn-menu[open]').textContent)`,
-        'Menü mit Warteschlange „2 von 5“',
-      )
-    },
+    steps: openMenuWithQueue,
+  },
+  {
+    name: 'phone-menue-dunkel',
+    device: 'phone',
+    dark: true,
+    url: `/auswertung?${year}`,
+    ready: DASHBOARD_READY,
+    steps: openMenuWithQueue,
   },
   {
     name: 'phone-warteschlange',
@@ -224,6 +233,18 @@ const SCREENS: Screen[] = [
     },
   },
 ]
+
+/** Menü öffnen, während die Warteschlange liest: Prüfen mit „3 offen“, Warteschlange mit Bogen „2 von 5“ (der Bogen
+ *  steht still, die Seite läuft mit reduzierter Bewegung). Die drei langsamen Fotos brauchen 90 s, beide Aufnahmen
+ *  des Menüs zeigen also denselben Stand. */
+async function openMenuWithQueue({ page, base }: Ctx): Promise<void> {
+  await uploadQueuePhotos(base)
+  await page.click('header button.hd-menu', true)
+  await page.waitFor(
+    `/2 von 5/.test(document.querySelector('dialog.pn-menu[open] .pn-run')?.textContent ?? '') && /3 offen/.test(document.querySelector('dialog.pn-menu[open]').textContent)`,
+    'Menü mit Warteschlange „2 von 5“',
+  )
+}
 
 let queueUpload: Promise<void> | null = null
 
