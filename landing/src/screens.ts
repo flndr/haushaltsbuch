@@ -149,7 +149,6 @@ export const screens = {
     },
   },
   // Paare für das Band „Design“: derselbe Zustand hell und dunkel (der Regler dort wechselt alle Bildschirme).
-  // desktop-bon und phone-menue-dunkel beschreiben ihr Gegenstück, die Fotos sind noch nicht angesehen worden.
   'desktop-bon': {
     ...DESKTOP, file: 'desktop-bon.webp', dark: false, title: 'Bon',
     caption: { en: 'Receipt and photo', de: 'Bon und Foto' },
