@@ -1,6 +1,9 @@
 /* Gerätrahmen (Device.tsx). Jeder Rahmen ist ein Container: Rand und Rundungen sind Anteile seiner Breite
    (cqi), so bleiben die Verhältnisse der Vorschau bei jeder Größe gleich.
-   Handy: Breite 420 Teile = Rand 15 + Bildschirm 390 + Rand 15, Bildschirmecken 50 (mindestens 5 px Rand).
+   Handy: Breite 420 Teile = Rand 15 + Bildschirm 390 + Rand 15 (mindestens 5 px Rand), Bildschirmecken 28: so
+   liegt der Bogen um denselben Mittelpunkt wie die runden Knöpfe im Kopf der App (Menü und Kamera, Mitte 28 px
+   vom Rand, Radius 22) und hält rundum 6 px Abstand wie das Polster des Kopfs; der Ring um die Kamera auf
+   „Hochladen“ (Radius 26) behält 2 px wie oben und rechts. Größere Ecken schneiden die Kamera an.
    Monitor: 7–10 px Rand, Ecken 8 px. Laptop: Maße je Aufbau unten (Held). */
 
 .device {
@@ -63,13 +66,13 @@
 .phone-bezel {
   --rim: max(5px, 3.5714cqi);
   padding: var(--rim);
-  border-radius: calc(11.905cqi + var(--rim));
+  border-radius: calc(6.6667cqi + var(--rim));
   background: var(--bezel);
 }
 
 .phone .screen {
   aspect-ratio: 390 / 844;
-  border-radius: 11.905cqi;
+  border-radius: 6.6667cqi;
 }
 
 /* ---- Monitor (ohne Fuß) ---- */
