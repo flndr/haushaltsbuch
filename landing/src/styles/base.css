@@ -447,9 +447,12 @@ button:focus-visible {
   color: var(--ink);
 }
 
+/* Gleiche Innenabstände wie die anderen Links, damit die Fläche beim Hover den Namen mit Luft umschließt; der negative
+   Rand hält den Text trotzdem bündig mit dem Seitenrand. */
 .brand-name {
   min-width: 0;
-  padding: 0 12px 0 0;
+  padding: 0 14px;
+  margin-left: -14px;
 }
 
 /* Reicht der Platz für einen langen Namen nicht, endet er mit „…“, statt in die Sprungmarken zu laufen. */
