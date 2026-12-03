@@ -1,6 +1,6 @@
 // Die ganze Seite. Unter 760 px gilt der Aufbau der Handy-Vorschau, darüber der Desktop-Aufbau (CSS in styles/).
 // Sprache: beim Laden aus Adresse, gemerkter Wahl oder Browser (i18n.ts); danach nur über den Umschalter DE / EN.
-// Design: hell oder dunkel wie das System, übersteuert vom Schalter in der Kopfleiste (theme.ts).
+// Design: hell oder dunkel wie das System, übersteuert vom Schalter Sonne / Mond in der Kopfleiste (theme.ts).
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { initialLang, LangContext, rememberLang, type Lang } from './i18n.ts';
@@ -10,7 +10,7 @@ import { Footer, Privacy, UnderTheHood } from './sections/More.tsx';
 import { TopBar } from './sections/TopBar.tsx';
 import { site } from './site.ts';
 import {
-  applyTheme, darkQuery, effective, initialThemeState, normalize, storeOverride, ThemeContext, toggled,
+  applyTheme, chosen, darkQuery, effective, initialThemeState, normalize, storeOverride, ThemeContext, type Theme,
 } from './theme.ts';
 
 /** Beim Umschalten blendet die Seite in 0,3 s über (View Transitions, wo es sie gibt); nicht bei reduzierter
@@ -40,7 +40,12 @@ function useThemeState() {
   }, []);
 
   return useMemo(
-    () => ({ theme, toggle: () => crossFade(() => flushSync(() => setState(toggled))) }),
+    () => ({
+      theme,
+      setTheme: (next: Theme) => {
+        if (next !== theme) crossFade(() => flushSync(() => setState((s) => chosen(s, next))));
+      },
+    }),
     [theme],
   );
 }

@@ -5,7 +5,7 @@ Eine kleine Seite, die das Haushaltsbuch vorstellt, zum Beispiel im eigenen Port
 (HTML, CSS, JavaScript, Schriften, Bilder), die jeder Webserver ausliefern kann.
 
 - Texte deutsch und englisch, je nach Browser (siehe „Sprachen“); die Bildschirmfotos der App sind immer deutsch.
-- Hell oder dunkel wie das System, mit eigenem Schalter in der Kopfleiste (siehe „Hell und dunkel“).
+- Hell oder dunkel wie das System, mit eigenem Schalter Sonne / Mond in der Kopfleiste (siehe „Hell und dunkel“).
 - Aufbau nach der freigegebenen Vorschau: unter 760 px wie die Handy-Fassung (ein Handy im Helden, keine Monitore in
   den Abschnitten), darüber wie die Desktop-Fassung, fließend bis 1376 px Inhaltsbreite.
 - Schriften (Barlow Semi Condensed, Geist Sans, Helix Mono) liegen mit ihren OFL-Lizenzen in `public/fonts/`.
@@ -60,20 +60,25 @@ entscheidet `src/i18n.ts` beim Laden, in dieser Reihenfolge:
 
 1. `?lang=de` oder `?lang=en` in der Adresse, z. B. `…/haushaltsbuch/?lang=en`: zum Teilen eines Links in einer
    Sprache. Übersteuert alles andere und wird nicht gemerkt; andere Werte werden übergangen.
-2. Die Wahl im Umschalter **DE / EN** rechts in der Kopfleiste (zwei Knöpfe mit `aria-pressed`, jeder mit `lang`
-   und seinem Namen „Deutsch“ bzw. „English“). Sie wird in `localStorage` gemerkt (`hb-landing-lang`) und gilt auch
-   nach dem Neuladen. Steht `?lang=` in der Adresse, zieht der Umschalter den Wert dort mit.
+2. Die Wahl im Umschalter **DE / EN** rechts in der Kopfleiste (derselbe Schalter wie Sonne / Mond, siehe „Hell und
+   dunkel“; eine Gruppe „Sprache“ / „Language“ aus zwei Knöpfen mit `aria-pressed`, jeder mit `lang` und seinem Namen
+   „Deutsch“ bzw. „English“). Sie wird in `localStorage` gemerkt (`hb-landing-lang`) und gilt auch nach dem Neuladen.
+   Steht `?lang=` in der Adresse, zieht der Umschalter den Wert dort mit.
 3. Die Sprachen des Browsers (`navigator.languages`, sonst `navigator.language`): Die erste, die Deutsch (`de`,
    `de-DE`, `de-AT`, `de-CH` …) oder Englisch ist, entscheidet. Also Deutsch bei `fr-FR, de-CH, en`, Englisch bei
    `fr-FR, en-GB, de`.
 4. Sonst Englisch.
 
 Mit der Sprache wechseln `<html lang>`, der Titel im Tab und die Beschreibung (`<meta name="description">`).
-Platz in der Kopfleiste: Unter 520 px stehen dort nur Marke, DE / EN und der Schalter Hell / Dunkel (unter 370 px
-etwas enger und mit kleinerer Marke, unter 350 px ohne das Bon-Zeichen davor), zwischen 760 und 899 px Name, Marke,
-„Source code“, DE / EN und der Schalter; „Features“ fehlt dort (derselbe Sprung steht direkt darunter im Helden),
-„Under the hood“ und „Privacy“ kommen erst ab 1080 px dazu. Am knappsten ist es bei 760 und 1080 px auf Englisch: Ein
-Name bis etwa 130 px (rund 16 Zeichen, z. B. „Erika Mustermann“) passt, ein längerer endet mit „…“.
+Platz in der Kopfleiste: Unter 540 px stehen dort nur Marke und die beiden Schalter (DE / EN, Sonne / Mond, je
+88 px breit). Damit sie bis 320 px nebeneinander passen, wird die Marke schmaler: unter 402 px 20 statt 22 px, unter
+390 px 18 px, unter 375 px ohne das Bon-Zeichen davor (19 px), unter 360 px fließend 19 bis 16 px, mit 8 statt 16 px
+Abstand und 4 px näher am Rand (bei 320 px bleiben 8 px zwischen Marke und DE / EN). Zwischen 540 und 759 px kommt
+„Features“ dazu, zwischen 760 und 899 px stehen dort Name, Marke, „Source code“ und die Schalter; „Features“ fehlt
+dort (derselbe Sprung steht direkt darunter im Helden), „Under the hood“ und „Privacy“ kommen erst ab 1080 px dazu.
+Am knappsten ist es bei 1080 px auf Englisch: Ein Name bis etwa 100 px (rund 12 Zeichen; der eingetragene hat 88 px)
+passt, ein längerer endet mit „…“. Wer die Kopfleiste ändert, prüft jede Breite von 320 bis 1920 px in beiden
+Sprachen (nichts überlappt, nichts läuft über).
 
 **Vorschau beim Teilen ist englisch:** Titel, Beschreibung, Open Graph und Twitter im Kopf von `index.html` sind
 englisch (`og:locale` `en_US`, dazu `og:locale:alternate` `de_DE`). Wer einen Link als Vorschau zeigt (Messenger,
@@ -97,31 +102,50 @@ ansehen (`?lang=de`, `?lang=en`).
 
 ## Hell und dunkel
 
-Die ganze Seite gibt es hell und dunkel. Dunkel benutzt die Farben der App im Dunkelmodus (`web/src/styles/base.css`);
-Held und Band „Design“, die hell schon dunkel sind, werden dort wie der Held der App zu einer warmgrauen Fläche mit
-feinem Rand. Die Bildschirmfotos bleiben, wie sie sind (im Band „Design“ wechselt sie der eigene Regler, siehe unten).
+Die ganze Seite gibt es hell und dunkel. Hell ist wie die App (heller Grund, dunkler Held, dunkles Band „Design“).
+Dunkel folgt der freigegebenen Richtung **„A · Tinte“**: fast schwarzer Grund (`#0a0a09`), Karten und Bühnen
+`#1f1f1c` mit feinem Rand `#45443f`, Held und Band als tiefere Flächen `#121211` (der Held mit 1,5 px Rand
+`#64625c`, das Band mit Linien `#55534d` oben und unten, seine Bühne `#222220`), Schrift warmes Weiß `#faf8f3`,
+Nebentext `#bfbcb4` (auf Held und Band `#c9c6be`). Akzent ist nur das warme Weiß: Der Hauptknopf ist eine weiße
+Pille, die Nummern der Abschnitte stehen als umgekehrte Pille („02“ dunkel auf Weiß). Farbe bleibt den Kategorien
+(Farben der App im Dunkelmodus), Amber nur „braucht dich“. Die Bildschirmfotos bleiben, wie sie sind (im Band „Design“
+wechselt sie der eigene Regler, siehe unten).
 
 - **Standard ist das System** (`prefers-color-scheme`). Ändert es sich, während die Seite offen ist (z. B. abends
   automatisch dunkel), zieht die Seite sofort mit.
-- **Der Schalter oben rechts** neben DE / EN (ein Knopf mit `aria-pressed`, Name „Dark mode“ bzw. „Dunkles Design“)
-  stellt das andere Design ein: Der Knopf gleitet von der Sonne zum Mond, die Seite blendet in 0,3 s über (bei
-  reduzierter Bewegung ohne Bewegung und ohne Überblenden). Die Wahl wird in `localStorage` gemerkt
-  (`hb-landing-theme`) und gilt auch nach dem Neuladen.
-- **Zurück zum System:** Gemerkt wird nur eine Abweichung vom System. Wer den Schalter wieder auf das stellt, was das
-  System will, folgt ab da wieder dem System (die gemerkte Wahl ist weg). Dasselbe, wenn das System nachzieht: Wer bei
-  hellem System „dunkel“ gewählt hat und dessen System später auf dunkel wechselt, folgt danach wieder dem System, auch
-  wenn es wieder hell wird. Eine eigene Stellung „System“ braucht es dafür nicht.
+- **Der Schalter oben rechts** neben DE / EN hat zwei Seiten, Sonne (hell) und Mond (dunkel). Wer eine Seite wählt,
+  stellt dieses Design ein: Der Knopf gleitet unter die gewählte Seite, die Seite blendet in 0,3 s über (bei
+  reduzierter Bewegung ohne Bewegung und ohne Überblenden). Eine Wahl, die vom System abweicht, wird in
+  `localStorage` gemerkt (`hb-landing-theme`) und gilt auch nach dem Neuladen.
+- **Zurück zum System:** Gemerkt wird nur eine Abweichung vom System. Wer die Seite wählt, die das System will, folgt
+  ab da wieder dem System (die gemerkte Wahl ist weg). Dasselbe, wenn das System nachzieht: Wer bei hellem System
+  den Mond gewählt hat und dessen System später auf dunkel wechselt, folgt danach wieder dem System, auch wenn es
+  wieder hell wird. Eine eigene Stellung „System“ braucht es dafür nicht.
 - **Kein Aufblitzen:** Ein kleines Skript im Kopf von `index.html` setzt `data-theme`, `color-scheme` und die Farbe der
-  Browserleiste (`theme-color`) schon vor dem ersten Zeichnen, nach derselben Regel wie `src/theme.ts`, das danach
-  übernimmt. Wer die Regel ändert, ändert beide Stellen.
+  Browserleiste (`theme-color`, hell `#f1f1ee`, dunkel `#0a0a09`) schon vor dem ersten Zeichnen, nach derselben Regel
+  wie `src/theme.ts`, das danach übernimmt. Wer die Regel oder die Farben ändert, ändert beide Stellen.
 - **Der Regler im Band „Design“** („Show the app in“ / „App zeigen“: Hell, Dunkel) schaltet nur die Bildschirmfotos dort
   zwischen hell und dunkel, nicht die Seite. Er beginnt im Design der Seite und fängt dort neu an, sobald jemand die
   Seite umschaltet. Jeder Bildschirm im Band gibt es als Paar (`desktop-bon` / `desktop-bon-dunkel`,
   `phone-uebersicht` / `phone-uebersicht-dunkel`, `phone-menue` / `phone-menue-dunkel`); fehlt eine Hälfte noch, bleibt
-  dort die andere stehen.
+  dort die andere stehen. Er behält seine Knöpfe mit Text (eine Wahl mit Überschrift, kein Schalter der Kopfleiste).
 
-Farben stehen in `src/styles/base.css` (`:root` hell, `:root[data-theme='dark']` dunkel); Kontrast im Dunkeln: Text
-mindestens 6,3:1 (Nebentext im Helden), sonst 8:1 und mehr, Knopf und Zeichen im Schalter mindestens 4,2:1.
+**Die beiden Schalter der Kopfleiste** (`src/Switch.tsx`, CSS in `src/styles/base.css`, „Schalter“) sind ein Baustein
+und gleich groß: eine Gruppe (`role="group"`, Name „Sprache“ / „Language“ bzw. „Darstellung“ / „Appearance“) aus zwei
+Knöpfen je 44 × 44 px mit `aria-pressed` und eigenem Namen in beiden Sprachen („Deutsch“ / „English“ mit `lang`,
+„Hell“ / „Light“, „Dunkel“ / „Dark“). Darunter liegen die Pille 88 × 36 px und der Knopf 36 × 28 px (Rundung 14 px,
+4 px Abstand) in der Schriftfarbe, der in 320 ms (`cubic-bezier(.3, .7, .3, 1)`) 44 px weit gleitet. Auf den Hälften
+„DE“ / „EN“ in Helix Mono 500, 13 px, bzw. Sonne und Mond als Strich-Icons 16 px; die gewählte Hälfte in der Schrift
+auf Tinte (`--on-ink`), die andere im Nebentext. Hell ist die Pille grau ohne Rand, dunkel `#121211` mit 1,5 px Rand
+`#64625c`. Tastatur: Tab erreicht jede Hälfte, Enter und Leertaste wählen, Pfeil links / rechts springen zwischen den
+Hälften; der Fokusring (2 px in der Schriftfarbe, 3 px Abstand) liegt um die ganze Pille. Die Knöpfe sind eckig, damit
+die ganze Tippfläche trifft (eine Rundung nähme die Ecken aus dem Treffer).
+
+Kontrast im Dunkeln (WCAG): Schrift 15,0:1 bis 18,7:1, Nebentext 8,7:1 (auf Karten) bis 11,0:1, Rand der Schalter
+3,3:1 gegen den Grund und 3,1:1 gegen die Pille, Knopf gegen Pille 17,7:1, Schrift neben dem Knopf 9,9:1, Rand des
+Helden 3,3:1 / 3,1:1, Rand des Umriss-Knopfs 5,7:1, Ränder der Technik-Chips 3,2:1, Trennlinien 3,8:1. Nur
+schmückend und darunter: Linien des Bands (2,6:1), Ränder der Karten (2,0:1) und die Haarlinie der Gerätrahmen. Hell:
+Knopf gegen Pille 15,2:1, Schrift daneben 7,5:1.
 
 ## Bildschirmfotos erneuern
 
@@ -202,7 +226,8 @@ src/i18n.ts           Sprache wählen (Adresse, gemerkte Wahl, Browser), Typ L f
 src/theme.ts          Hell oder dunkel (System, gemerkte Abweichung), dazu das Skript im Kopf von index.html
 src/screens.ts        Liste der Bildschirmfotos mit Unterzeile und Alt-Text (beide Sprachen)
 src/content.ts        feste Texte der Seite in beiden Sprachen
-src/sections/         Kopfleiste (mit DE / EN und Hell / Dunkel), Held, Abschnitte 01–05, Technik, Datenschutz, Seitenfuß
+src/Switch.tsx        Schalter mit zwei Seiten (DE / EN, Sonne / Mond), gleich groß
+src/sections/         Kopfleiste (mit DE / EN und Sonne / Mond), Held, Abschnitte 01–05, Technik, Datenschutz, Seitenfuß
 src/Device.tsx        Rahmen für Handy, Monitor und Laptop mit Bild oder Platzhalter
-src/styles/           base.css (Schriften, Tokens, Kopfleiste), devices.css, sections.css
+src/styles/           base.css (Schriften, Tokens, Kopfleiste, Schalter), devices.css, sections.css
 ```

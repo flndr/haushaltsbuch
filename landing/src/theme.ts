@@ -1,6 +1,7 @@
-// Hell oder dunkel: Standard ist die Einstellung des Systems (prefers-color-scheme), der Schalter in der Kopfleiste
-// übersteuert sie. Die Regel: Eine Wahl gilt nur, solange sie vom System abweicht. Wer zurückschaltet oder wessen
-// System nachzieht (z. B. abends automatisch dunkel), folgt wieder dem System; die gemerkte Wahl verschwindet dann.
+// Hell oder dunkel: Standard ist die Einstellung des Systems (prefers-color-scheme), der Schalter Sonne / Mond in der
+// Kopfleiste übersteuert sie. Die Regel: Eine Wahl gilt nur, solange sie vom System abweicht. Wer die Seite wählt, die
+// das System will, oder wessen System nachzieht (z. B. abends automatisch dunkel), folgt wieder dem System; die
+// gemerkte Wahl verschwindet dann.
 // index.html setzt das Design schon vor dem ersten Zeichnen (kleines Skript im Kopf, gleiche Regel), diese Datei
 // hält es danach aktuell. Die Farben stehen in styles/base.css (:root und :root[data-theme='dark']).
 import { createContext, useContext } from 'react';
@@ -11,8 +12,8 @@ export type Theme = 'light' | 'dark';
 const STORAGE_KEY = 'hb-landing-theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-/** Farbe der Browserleiste (meta theme-color), gleich dem Seitengrund --bg. */
-export const THEME_COLOR: Record<Theme, string> = { light: '#f1f1ee', dark: '#0e0e0e' };
+/** Farbe der Browserleiste (meta theme-color), gleich dem Seitengrund --bg (auch in index.html). */
+export const THEME_COLOR: Record<Theme, string> = { light: '#f1f1ee', dark: '#0a0a09' };
 
 export const parseTheme = (value: string | null | undefined): Theme | null =>
   value === 'light' || value === 'dark' ? value : null;
@@ -28,9 +29,9 @@ export const normalize = ({ system, override }: ThemeState): ThemeState => ({
 
 export const effective = (s: ThemeState): Theme => s.override ?? s.system;
 
-/** Schalter umlegen: das jeweils andere Design; ist das das System, folgt die Seite wieder dem System. */
-export const toggled = (s: ThemeState): ThemeState =>
-  normalize({ system: s.system, override: effective(s) === 'dark' ? 'light' : 'dark' });
+/** Eine Seite im Schalter wählen: Weicht sie vom System ab, wird sie gemerkt; gleicht sie ihm, folgt die Seite wieder
+ *  dem System. */
+export const chosen = (s: ThemeState, theme: Theme): ThemeState => normalize({ system: s.system, override: theme });
 
 export function darkQuery(): MediaQueryList | null {
   return typeof matchMedia === 'function' ? matchMedia(DARK_QUERY) : null;
@@ -74,10 +75,10 @@ export function applyTheme(theme: Theme): void {
   });
 }
 
-export const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({
+export const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void }>({
   theme: 'light',
-  toggle: () => {},
+  setTheme: () => {},
 });
 
-/** Aktuelles Design und der Weg, es umzuschalten (nur der Schalter in der Kopfleiste schaltet). */
+/** Aktuelles Design und der Weg, es zu wählen (nur der Schalter in der Kopfleiste schaltet). */
 export const useTheme = () => useContext(ThemeContext);

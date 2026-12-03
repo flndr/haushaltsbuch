@@ -91,7 +91,7 @@
 .on-dark .monitor-bezel,
 :root[data-theme='dark'] .phone-bezel,
 :root[data-theme='dark'] .monitor-bezel {
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 0 1px var(--bezel-edge);
 }
 
 /* Unterzeile: Name des Bildschirms (deutsch) und was er zeigt */
@@ -160,7 +160,7 @@
   padding: var(--lid-rim);
   background: var(--bezel-on-dark);
   border-radius: var(--lid-r-top) var(--lid-r-top) var(--lid-r-screen) var(--lid-r-screen);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 0 1px var(--bezel-edge);
 }
 
 .laptop .screen {

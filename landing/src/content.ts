@@ -20,8 +20,10 @@ export const ui = {
     source: { en: 'Source code', de: 'Quelltext' },
     /** Name der Gruppe DE / EN (für Bildschirmleser) */
     language: { en: 'Language', de: 'Sprache' },
-    /** Schalter für das Design dieser Seite (Knopf mit aria-pressed: gedrückt = dunkel) */
-    darkMode: { en: 'Dark mode', de: 'Dunkles Design' },
+    /** Schalter für das Design dieser Seite: Name der Gruppe und ihrer zwei Knöpfe (Sonne, Mond) */
+    theme: { en: 'Appearance', de: 'Darstellung' },
+    light: { en: 'Light', de: 'Hell' },
+    dark: { en: 'Dark', de: 'Dunkel' },
   },
   hero: {
     eyebrow: {
@@ -42,7 +44,7 @@ export const ui = {
     listLabel: { en: 'The twelve categories', de: 'Die zwölf Kategorien' },
     signal: { en: 'Amber means only one thing: this needs you.', de: 'Amber heißt nur eines: Das braucht dich.' },
   },
-  // Regler im Band „Design“: wechselt nur die Bildschirmfotos der App, nicht die Seite (die schaltet „Dark mode“ oben).
+  // Regler im Band „Design“: wechselt nur die Bildschirmfotos der App, nicht die Seite (die schaltet Sonne / Mond oben).
   mode: {
     label: { en: 'Show the app in', de: 'App zeigen' },
     light: { en: 'Light', de: 'Hell' },

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f1f1ee" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0a0a09" media="(prefers-color-scheme: dark)" />
     <script>
       // Hell oder dunkel vor dem ersten Zeichnen (kein Aufblitzen). Gleiche Regel wie src/theme.ts: Es gilt das
       // System; eine gemerkte Wahl nur, solange sie davon abweicht (sonst wird sie vergessen).
@@ -25,7 +25,7 @@
         } catch (e) {}
         root.setAttribute('data-theme', theme);
         root.style.colorScheme = theme;
-        var color = theme === 'dark' ? '#0e0e0e' : '#f1f1ee';
+        var color = theme === 'dark' ? '#0a0a09' : '#f1f1ee';
         var metas = document.querySelectorAll('meta[name="theme-color"]');
         for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', color);
       })();

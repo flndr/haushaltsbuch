@@ -15,9 +15,13 @@
   overflow: hidden;
 }
 
-/* Dunkles Design: feiner Rand wie beim Helden der App */
+/* Dunkles Design: tiefe Fläche mit sichtbarem Rand (1,5 px); der Name in der Einleitung in voller Schrift */
 :root[data-theme='dark'] .hero {
-  box-shadow: inset 0 0 0 1px var(--hero-edge);
+  box-shadow: inset 0 0 0 1.5px var(--hero-edge);
+}
+
+:root[data-theme='dark'] .hero-lead strong {
+  color: var(--hero-ink);
 }
 
 .hero-eyebrow {
@@ -192,6 +196,21 @@
   background: currentColor;
 }
 
+/* Dunkles Design: Nummer als umgekehrte Pille (dunkle Ziffern auf warmem Weiß), Strich in voller Schrift */
+:root[data-theme='dark'] .eyebrow-num {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+:root[data-theme='dark'] .eyebrow-num + .eyebrow-rule {
+  background: var(--ink);
+}
+
 .head-main h2 {
   margin-top: 10px;
   font-family: var(--f-display);
@@ -356,6 +375,9 @@
     border-radius: 28px;
     background: var(--card);
   }
+  :root[data-theme='dark'] .stage {
+    box-shadow: inset 0 0 0 1px var(--card-edge);
+  }
   .slot--phone,
   .slot--card {
     width: auto;
@@ -421,6 +443,13 @@
   padding: 18px;
   border-radius: 20px;
   background: var(--card);
+}
+
+/* Dunkles Design: Karten mit feinem Rand (am Handy auf dem Grund, ab 760 px auf der Bühne) */
+:root[data-theme='dark'] .cat-card,
+:root[data-theme='dark'] .stack-card,
+:root[data-theme='dark'] .privacy-icon {
+  box-shadow: inset 0 0 0 1px var(--card-edge);
 }
 
 .cat-card h3 {
@@ -522,7 +551,8 @@
 }
 
 /* ---- Band „Design“ (05): dunkel über die ganze Breite, mit dem Regler für das Bildschirmfoto (hell / dunkel) ----
-   Im dunklen Design das warme Grau des Helden mit feinem Rand oben und unten (Werte in base.css). */
+   Im dunklen Design die tiefe Fläche des Helden mit Linien oben und unten, die Bühne darin heller mit Rand (Werte in
+   base.css). */
 
 .band {
   --ink: var(--d-ink);
@@ -536,7 +566,8 @@
 }
 
 :root[data-theme='dark'] .band {
-  box-shadow: inset 0 1px var(--hero-edge), inset 0 -1px var(--hero-edge);
+  --card-edge: var(--d-card-edge);
+  box-shadow: inset 0 1px var(--d-edge), inset 0 -1px var(--d-edge);
 }
 
 @media (min-width: 760px) {
@@ -587,7 +618,7 @@
 
 .mode-group button[aria-pressed='true'] {
   background: var(--d-ink);
-  color: #111111;
+  color: var(--d-btn-ink);
 }
 
 .mode-group button:hover {
@@ -788,6 +819,9 @@
     padding: 24px;
     border-radius: 20px;
     background: var(--card);
+  }
+  :root[data-theme='dark'] .points li {
+    box-shadow: inset 0 0 0 1px var(--card-edge);
   }
   .point-icon {
     width: 44px;

@@ -9,7 +9,7 @@ export function Eyebrow({ num, label }: { num?: string; label: string }) {
     <p className="eyebrow">
       {num && (
         <>
-          <span>{num}</span>
+          <span className="eyebrow-num">{num}</span>
           <span className="eyebrow-rule" aria-hidden="true" />
         </>
       )}

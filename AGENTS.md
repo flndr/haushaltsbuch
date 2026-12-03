@@ -301,9 +301,10 @@ Eigenes kleines Projekt nur für den Browser: eine Seite, die die App vorstellt 
 Backend, eigenes `package.json` und `bun.lock`, keine Workspaces). Texte deutsch und englisch: Sprache aus `?lang=`,
 dem Umschalter DE / EN (gemerkt) oder dem Browser, sonst Englisch (`landing/src/i18n.ts`); jeder Text steht als
 `{ en, de }` in `content.ts`, `screens.ts` oder `site.ts`, eine fehlende Sprache lässt `typecheck` und `build`
-scheitern; der Kopf von `index.html` bleibt englisch. Hell oder dunkel wie das System, übersteuert vom Schalter in
-der Kopfleiste; gemerkt wird nur eine Abweichung vom System (`landing/src/theme.ts` und dieselbe Regel im Skript im Kopf
-von `index.html`, das `data-theme` vor dem ersten Zeichnen setzt). Bildschirmfotos der App (deutsch, nie übersetzt) mit
+scheitern; der Kopf von `index.html` bleibt englisch. Hell oder dunkel wie das System, übersteuert vom Schalter Sonne /
+Mond (gleicher Baustein wie DE / EN, `landing/src/Switch.tsx`); gemerkt wird nur eine Abweichung vom System
+(`landing/src/theme.ts` und dieselbe Regel im Skript im Kopf von `index.html`, das `data-theme` vor dem ersten Zeichnen
+setzt). Bildschirmfotos der App (deutsch, nie übersetzt) mit
 erfundenen Daten als WebP in `landing/public/screens/` (Liste mit Alt-Texten in `landing/src/screens.ts`, erzeugt mit
 `bun scripts/landing-screens.ts`; fehlt eine Datei, zeigt die Seite einen Platzhalter). Alle Angaben des Besitzers
 (Name, Links, Adresse der Seite) stehen nur in `landing/src/site.ts`. Einzelheiten in `landing/README.md`.
