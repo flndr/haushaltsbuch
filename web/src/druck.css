@@ -1,0 +1,658 @@
+/* Druckausgabe eines Monats (PLAN.md Abschnitt 18): Seite /druck?monat=YYYY-MM.
+   Eigene Datei, eingebunden über pages/Druck.tsx. Klassen beginnen mit druck- (Leiste, Vorschau) und pr-
+   (Inhalt der Blätter), damit die Reihenfolge der Stylesheets keine Rolle spielt.
+
+   Aufbau: Die Seite verteilt den Inhalt selbst auf Blätter (shared/paginate.ts) und schreibt auf jedes
+   Blatt seine Fußzeile mit „Seite x von y“. Ein Blatt ist der Satzspiegel von A4 (178 × 270 mm bei den
+   Rändern aus @page). Am Bildschirm steht es auf einem weißen A4-Blatt auf grauem Grund, auch im
+   Dunkelmodus; gedruckt füllt es eine Seite. Auf den Blättern gilt immer die helle Darstellung, und alle
+   Größen sind fest (px/mm): Die Schrift-Tokens der App ändern sich mit der Fensterbreite, im Druck ist das
+   Fenster aber schmaler als am Bildschirm – sonst stimmten die gemessenen Höhen nicht mehr.
+
+   Linien der Blätter wie in der alten Gestaltung (Kassensturz): 1 px Trenner (--line) < 2 px Kasten (--line-box)
+   < 3 px Abschnitt (--line-rule). Bunt sind nur die Kategorien: kleine Farbfelder und Balken, immer neben Name
+   und Betrag (lesbar auch in Schwarzweiß). Farbflächen sind Rahmen statt Hintergrund, damit sie auch ohne
+   „Hintergrundgrafiken“ gedruckt werden; dazu print-color-adjust: exact. */
+
+/* Ränder des Papiers. Ändert man sie, müssen .sheet (Höhe) und .sheet-frame (Polster) mit. */
+@page {
+  size: A4;
+  margin: 14mm 16mm 12mm;
+}
+
+/* ---- Seite und Leiste (folgen Hell/Dunkel und Gestaltung der App) ----------------------------- */
+
+.druck {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--press);
+}
+/* Feine Linie darunter wie der Kopf der App am Desktop (.hd) */
+.druck-bar {
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-2);
+  padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--gutter) var(--s-2);
+}
+.druck-bar-inner {
+  max-width: 1376px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.druck-back {
+  margin-right: auto;
+}
+.druck-month {
+  order: 3;
+  flex: 1 1 100%;
+  display: flex;
+  gap: 6px;
+}
+.druck-month .select-wrap {
+  flex: 1 1 auto;
+}
+.druck-month .select {
+  min-height: var(--tap);
+  font-weight: var(--w-bold);
+}
+.druck-parts {
+  order: 4;
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+/* „Inhalt“ leise und ohne Versalien wie die Bezeichnungen der App (.f-label, .field-label) */
+.druck-parts .label {
+  display: none;
+  margin-right: var(--s-1);
+  color: var(--muted);
+  font: 600 13.5px/1.2 var(--f-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.druck-count {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.druck-hint {
+  order: 5;
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+@media (min-width: 900px) {
+  /* Am Rechner bleibt die Leiste beim Blättern oben; am Handy wäre sie dafür zu hoch. */
+  .druck-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .druck-parts .label {
+    display: inline;
+  }
+  .druck-month,
+  .druck-parts {
+    order: 0;
+    flex: none;
+  }
+  .druck-month .select-wrap {
+    width: 15em;
+  }
+  .druck-back {
+    margin-right: 0;
+  }
+  .druck-count {
+    margin-left: auto;
+  }
+}
+.druck-status {
+  max-width: 760px;
+  margin: var(--s-6) auto;
+  padding: 0 var(--gutter);
+}
+.pr-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.druck-pages {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-6);
+  padding: var(--s-6) var(--gutter) var(--s-10);
+}
+
+/* Weißes A4-Blatt der Vorschau; die Verkleinerung am Handy setzt die Seite als zoom. */
+.sheet-frame {
+  flex: none;
+  width: 210mm;
+  height: 297mm;
+  padding: 14mm 16mm 13mm;
+  background: #ffffff;
+  outline: 1px solid var(--line-box);
+}
+
+/* ---- Blatt: immer hell, feste Größen ---------------------------------------------------------- */
+
+.sheet {
+  color-scheme: light;
+  /* Rollen der hellen Darstellung (DESIGN.md „Tokens“), unabhängig vom Modus der App */
+  --bg: #ffffff;
+  --surf: #f0f0f0;
+  --line: #dbdbdb;
+  --ink: #111111;
+  --ink-2: #3d3d3d;
+  --muted: #5c5c5c;
+  --hatch: #bdbdbd;
+  --line-box: #c7c7c7;
+  --line-rule: #a6a6a6;
+  --line-control: #111111;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 178mm;
+  height: 270mm;
+  margin: 0 auto;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: left;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.sheet * {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+/* Kategorien auf dem Blatt immer mit den hellen Farben (die App wählt sonst je Modus; höhere Spezifität
+   als die Regeln für den Dunkelmodus in styles.css). */
+html:root .sheet .cat {
+  --cat-bg: var(--cat-bg-l, var(--surf));
+  --cat-fg: var(--cat-fg-l, var(--ink));
+}
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-bottom: 3mm;
+}
+.sheet-foot {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  height: 6mm;
+  padding-top: 1.5mm;
+  border-top: 1px solid var(--line);
+  font-size: 8px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+.sheet-foot b {
+  color: var(--ink);
+}
+
+/* Unsichtbarer Messplatz: dieselben Blätter, ohne Seitenhöhe */
+.druck-measure {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.druck-measure .sheet-measure {
+  height: auto;
+}
+
+/* ---- Bausteine auf dem Blatt ------------------------------------------------------------------- */
+
+.pr-flow {
+  display: flow-root;
+}
+.sheet h1,
+.sheet h2,
+.sheet h3,
+.sheet p,
+.sheet dl,
+.sheet dd,
+.sheet ul {
+  margin: 0;
+}
+.pr-label {
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+}
+.pr-muted {
+  color: var(--ink-2);
+}
+.pr-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* Kopf der ersten Seite */
+.pr-head {
+  padding-bottom: 3mm;
+  border-bottom: 3px solid var(--line-rule);
+}
+.pr-kicker {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+}
+.pr-title {
+  margin-top: 2mm !important;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+.pr-sub {
+  margin-top: 1.5mm !important;
+  color: var(--ink-2);
+}
+
+/* Ausgaben und Kennzahlen */
+.pr-figures {
+  display: flex;
+  align-items: stretch;
+  gap: 6mm;
+  padding-bottom: 3mm;
+  border-bottom: 1px solid var(--line);
+}
+.pr-hero {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1mm;
+}
+.pr-hero-num {
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.pr-hero-eur {
+  margin-left: 2px;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+.pr-stats {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, 31mm);
+  border-left: 1px solid var(--line);
+}
+.pr-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5mm;
+  padding: 1.5mm 0 1.5mm 3mm;
+}
+.pr-stats > div:nth-child(-n + 2) {
+  border-bottom: 1px solid var(--line);
+}
+.pr-stats dt {
+  order: 2;
+  font-size: 8px;
+  color: var(--ink-2);
+}
+.pr-stats dd {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.pr-stats .pr-stat-sub {
+  order: 3;
+  font-size: 8px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
+/* Zeilen „Durch Rabatte gespart“, „Pfand“, „Ausgeschlossen“ */
+.pr-facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4mm;
+  padding: 0.8mm 0;
+  border-bottom: 1px solid var(--line);
+}
+.pr-facts dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5mm;
+}
+.pr-facts dd {
+  font-weight: 700;
+  text-align: right;
+}
+.pr-facts dd span {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.pr-empty {
+  padding-top: 2mm;
+  border-top: 3px solid var(--line-rule);
+  color: var(--ink-2);
+}
+.pr-note {
+  margin-top: 1.5mm !important;
+  font-size: 8.5px;
+  color: var(--ink-2);
+}
+
+/* Überschrift eines Abschnitts: Label links, Hinweis rechts (auf Folgeseiten „Fortsetzung“) */
+.pr-btitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4mm;
+  padding-bottom: 1.5mm;
+}
+.pr-btitle h2 {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.pr-btitle span {
+  font-size: 8.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* Tabellen: feste Spaltenbreiten, damit jedes Stück einer Tabelle gleich hohe Zeilen hat */
+.pr-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.pr-table th {
+  padding: 0 1.5mm 1mm;
+  border-bottom: 3px solid var(--line-rule);
+  font-size: 7.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pr-table td {
+  padding: 0.55mm 1.5mm;
+  line-height: 1.3;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.pr-table th:first-child,
+.pr-table td:first-child {
+  padding-left: 0;
+}
+.pr-table th:last-child,
+.pr-table td:last-child {
+  padding-right: 0;
+}
+.pr-table .pr-r {
+  text-align: right;
+}
+.pr-table td.pr-r {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.pr-table td.pr-cut {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.pr-table tfoot td {
+  padding-top: 1.2mm;
+  border-top: 3px solid var(--line-rule);
+  border-bottom: 0;
+  font-weight: 700;
+}
+.pr-table .pr-strong {
+  font-weight: 700;
+}
+/* Bereich (Lebensmittel, Weitere Ausgaben) */
+.pr-table .pr-area td {
+  padding-top: 1.6mm;
+  border-bottom: 2px solid var(--line-box);
+  font-size: 8.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.pr-table .pr-area td.pr-r {
+  letter-spacing: -0.03em;
+  text-transform: none;
+  font-size: 10px;
+}
+/* Kopf einer Kategorie in der Positionsliste */
+.pr-table .pr-group td {
+  padding-top: 1.4mm;
+  font-weight: 700;
+}
+.pr-table .pr-group .pr-muted {
+  font-weight: 400;
+}
+/* Zwischensumme */
+.pr-table .pr-subtotal td {
+  border-bottom: 2px solid var(--line-box);
+  font-weight: 700;
+}
+/* Bon, der nicht zählt */
+.pr-table .pr-off td {
+  color: var(--ink-2);
+}
+.pr-table .pr-off td.pr-book {
+  color: var(--muted);
+}
+
+/* Kategorie: Farbfeld und Balken als Rahmen (drucken auch ohne Hintergrundgrafiken) */
+.pr-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5mm;
+  max-width: 100%;
+  vertical-align: top;
+}
+.pr-swatch {
+  flex: none;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border: 4.5px solid var(--cat-bg);
+}
+.pr-swatch-none {
+  width: 9px;
+  height: 9px;
+  border: 1.5px dashed var(--ink);
+}
+.pr-bar {
+  display: block;
+  height: 0;
+  min-width: 1px;
+  margin-top: 0.9mm;
+  border-top: 7px solid var(--cat-bg);
+}
+
+/* Kennzeichen an Bons: nie nur Farbe – Form, Zeichen und Text wie in der App */
+.pr-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8mm 1mm;
+}
+.pr-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px 0 2px;
+  border: 1px solid var(--ink);
+  font-size: 7.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.pr-flag-uncertain {
+  border-style: dashed;
+}
+.pr-flag-excluded {
+  border-color: var(--ink-2);
+  background-image: repeating-linear-gradient(45deg, var(--hatch) 0 1.5px, transparent 1.5px 5px);
+}
+.pr-flag .icon {
+  width: 8px;
+  height: 8px;
+}
+
+/* Gesundheit: Balken aus Tinte (bevorzugt) und Punktraster (nicht bevorzugt), als SVG */
+.pr-health-row {
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+}
+.pr-hbar {
+  flex: 1 1 auto;
+  display: block;
+  height: 12px;
+}
+.pr-health-figs {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5mm;
+}
+.pr-health-figs > span {
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
+}
+.pr-health-figs b {
+  min-width: 9mm;
+  text-align: right;
+  font-size: 12px;
+}
+.pr-hkey {
+  flex: none;
+  display: block;
+}
+
+/* Zwei Spalten (Häufigste Produkte | Größte Posten, Gesundheit | Letzte 6 Monate) */
+.pr-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7mm;
+}
+
+/* Letzte 6 Monate: Säulen in Grau, der gedruckte Monat in Tinte */
+.pr-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.5mm;
+  align-items: end;
+  height: 17mm;
+  border-bottom: 3px solid var(--line-rule);
+}
+.pr-mcol {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  height: 100%;
+  min-width: 0;
+}
+.pr-mval {
+  font-size: 7.5px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.pr-mbar {
+  display: block;
+  height: 0;
+  border-top: 0 solid var(--line-rule);
+}
+.pr-mcol-this .pr-mval {
+  font-weight: 700;
+  color: var(--ink);
+}
+.pr-mcol-this .pr-mbar {
+  border-top-color: var(--ink);
+}
+.pr-mlabels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.5mm;
+  padding-top: 0.8mm;
+  font-size: 8px;
+  text-align: center;
+  color: var(--ink-2);
+}
+.pr-mlabels .pr-this {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ---- Druck ----------------------------------------------------------------------------------- */
+
+@media print {
+  html.is-druck,
+  html.is-druck body {
+    color-scheme: light;
+    background: #ffffff !important;
+  }
+  html.is-druck .druck {
+    min-height: 0;
+    background: none;
+  }
+  .druck-bar,
+  .druck-status,
+  .druck-measure {
+    display: none !important;
+  }
+  .druck-pages {
+    display: block;
+    padding: 0;
+  }
+  .sheet-frame {
+    zoom: 1 !important;
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: none;
+    outline: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .sheet-frame:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+}

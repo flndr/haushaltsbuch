@@ -1,0 +1,115 @@
+# Veröffentlicht die Landingpage (landing/) auf GitHub Pages: bei jedem Push nach develop, der landing/ oder diese
+# Datei ändert, und von Hand (Actions → „Landingpage auf GitHub Pages“ → Run workflow). Die App selbst wird hier
+# weder gebaut noch geprüft. Veröffentlicht wird nur, wenn kein Platzhalter wie [YOUR NAME] mehr übrig ist.
+# Einrichtung und Ablauf: landing/README.md, Abschnitt „Veröffentlichen mit GitHub Pages“.
+#
+# Jede Action ist auf einen vollen Commit-SHA festgelegt (Version im Kommentar dahinter). Neue Versionen nur, wenn
+# sie mindestens zwei Wochen alt sind (AGENTS.md); SHA nachsehen mit
+# `gh api repos/<owner>/<action>/git/ref/tags/<version>` (bei Typ „tag“ noch einmal über git/tags auflösen).
+
+name: Landingpage auf GitHub Pages
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'landing/**'
+      - '.github/workflows/landing-pages.yml'
+  workflow_dispatch:
+
+# Grundsätzlich nur lesen; was ein Job mehr braucht, steht bei ihm.
+permissions:
+  contents: read
+
+# Immer nur eine Veröffentlichung zur Zeit. Eine laufende wird nicht abgebrochen; GitHub hält je Gruppe höchstens
+# einen wartenden Lauf, ein neuerer ersetzt ihn.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # Quelltext auschecken
+      pages: read # configure-pages liest die Einstellungen der Seite
+    defaults:
+      run:
+        working-directory: landing
+    steps:
+      - name: Auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Bun einrichten
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.4' # wie auf dem Entwicklungsrechner (bun --version)
+
+      - name: Abhängigkeiten installieren
+        run: bun install --frozen-lockfile
+
+      # Sperre: Solange ein Platzhalter übrig ist, bricht der Lauf hier ab und nichts wird veröffentlicht. Die Liste
+      # steht im Log, als Fehler am Lauf und in der Zusammenfassung.
+      - name: Platzhalter prüfen
+        run: |
+          if list="$(bun run --silent check)"; then
+            echo "$list"
+            exit 0
+          fi
+          if [ -z "$list" ]; then
+            echo "::error title=Landingpage nicht veröffentlicht::bun run check ist gescheitert, ohne Platzhalter zu nennen (Fehler im Log darüber)."
+            exit 1
+          fi
+          echo "$list"
+          echo "::error title=Landingpage nicht veröffentlicht::Platzhalter übrig (Liste im Log und in der Zusammenfassung). Werte in landing/src/site.ts ersetzen, siehe landing/README.md."
+          {
+            echo '### Landingpage nicht veröffentlicht: Platzhalter übrig'
+            echo
+            echo 'Veröffentlicht wird erst, wenn kein Platzhalter mehr übrig ist. Die Werte stehen in `landing/src/site.ts`'
+            echo '(siehe `landing/README.md`, „Platzhalter ersetzen“). Prüfen in `landing/` mit `bun run check`.'
+            echo
+            echo '```text'
+            echo "$list"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Typen prüfen
+        run: bun run typecheck
+
+      - name: Bauen
+        run: bun run build
+
+      - name: GitHub Pages einrichten
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Seite hochladen
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: landing/dist
+
+  deploy:
+    name: Veröffentlichen
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write # Seite veröffentlichen
+      id-token: write # Nachweis (OIDC), dass die Veröffentlichung aus diesem Workflow kommt
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Auf GitHub Pages veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Adresse in die Zusammenfassung
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "Landingpage veröffentlicht: $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"

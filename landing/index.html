@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f1f1ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Hell oder dunkel vor dem ersten Zeichnen (kein Aufblitzen). Gleiche Regel wie src/theme.ts: Es gilt das
+      // System; eine gemerkte Wahl nur, solange sie davon abweicht (sonst wird sie vergessen).
+      (function () {
+        var root = document.documentElement;
+        var key = 'hb-landing-theme';
+        var system = 'light';
+        var theme;
+        try {
+          if (window.matchMedia('(prefers-color-scheme: dark)').matches) system = 'dark';
+        } catch (e) {}
+        theme = system;
+        try {
+          var stored = localStorage.getItem(key);
+          if (stored === system) localStorage.removeItem(key);
+          else if (stored === 'light' || stored === 'dark') theme = stored;
+        } catch (e) {}
+        root.setAttribute('data-theme', theme);
+        root.style.colorScheme = theme;
+        var color = theme === 'dark' ? '#0e0e0e' : '#f1f1ee';
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', color);
+      })();
+    </script>
+    <!-- Titel, Beschreibung, canonical, Open Graph und Twitter setzt vite.config.ts aus src/site.ts ein (englisch;
+         im Browser stellt App.tsx Titel, Beschreibung und lang auf die gewählte Sprache um). -->
+    <title>Haushaltsbuch</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/BarlowSemiCondensed-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/GeistSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Ohne JavaScript gibt es keine Sprachwahl: beide Sätze. -->
+    <noscript>
+      <p lang="en">This page needs JavaScript to show its content.</p>
+      <p lang="de">Diese Seite braucht JavaScript, um ihren Inhalt zu zeigen.</p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

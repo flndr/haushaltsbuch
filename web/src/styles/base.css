@@ -1,0 +1,4039 @@
+/* Haushaltsbuch – Richtung C „Ein Held pro Bildschirm“, Signalfarbe Amber.
+   Regeln, Tokens und Bausteine stehen in docs/DESIGN.md. Kurz:
+   - Bunt sind nur Kategorien (palette.ts). Amber (--sig) heißt ausschließlich „braucht dich“ und steht
+     immer mit „!“ und Text, nie als bloßer Punkt.
+   - Pro Bildschirm genau ein Held (dunkle Karte mit einer Zahl und einem Satz); alles darunter leiser.
+   - Status nie nur über Farbe: Zeichen und Text. Gestrichelt heißt überall „unsicher“.
+   - Schriften: Barlow Semi Condensed (Überschriften, große Zahlen), Geist Sans (Text), Helix Mono (Beträge
+     in Listen, Bon-Text wie gedruckt).
+   Diese Datei: Schriften, Tokens Hell/Dunkel, Grundelemente, App-Rahmen und gemeinsame Bausteine. Seiten-
+   regeln stehen in den Bereichsdateien daneben (uebersicht.css, bon.css, pruefen.css, positionen.css,
+   hochladen.css); die Reihenfolge legt main.tsx fest. */
+
+/* ---- Schriften (selbst gehostet, web/public/fonts, je Familie mit OFL-Lizenz) ---------------- */
+
+@font-face {
+  font-family: 'Geist Sans';
+  src: url('/fonts/GeistSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Sans';
+  src: url('/fonts/GeistSans-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Sans';
+  src: url('/fonts/GeistSans-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Sans';
+  src: url('/fonts/GeistSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  src: url('/fonts/BarlowSemiCondensed-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  src: url('/fonts/BarlowSemiCondensed-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Helix Mono';
+  src: url('/fonts/HelixMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Helix Mono';
+  src: url('/fonts/HelixMono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Helix Mono';
+  src: url('/fonts/HelixMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---- Tokens --------------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  /* Schriftrollen */
+  --f-display: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif; /* Überschriften, große Zahlen, Kachelbeträge */
+  --f-text: 'Geist Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; /* Text, Knöpfe, Labels */
+  --f-num: 'Helix Mono', ui-monospace, SFMono-Regular, Menlo, monospace; /* Beträge in Listen, Bon-Text */
+  /* alt (Kassensturz): noch nicht umgebaute Stellen und der Druck (druck.css) */
+  --font: var(--f-num);
+
+  /* Flächen und Schrift */
+  --bg: #f1f1ee; /* Grund */
+  --card: #ffffff; /* Karte, Liste, Sheet */
+  --card-2: #e7e7e3; /* Fläche in der Karte oder auf dem Grund: „Mehr zeigen“, Kachel „weitere“ */
+  --ink: #111111; /* Tinte: Text, Hauptknopf */
+  --ink-2: #474747; /* Nebentext */
+  --muted: #737373; /* leise: Unterzeilen, Hinweise, Pfeile */
+  --line: #e4e4e0; /* Trenner in Karten */
+  --line-2: #cfcfca; /* Rahmen von Suchfeld und Chips, Griff, leere Stücke */
+  --press: #e9e9e5; /* gedrückt / Hover */
+  --scrim: rgb(0 0 0 / 0.38); /* hinter Sheets */
+
+  /* Held: die eine dunkle Karte pro Bildschirm (Kinder bekommen die Rollen über .hero-card / .inverse) */
+  --hero: #111111;
+  --hero-ink: #ffffff;
+  --hero-ink-2: #b3b3b3;
+  --hero-line: rgb(255 255 255 / 0.16);
+  --hero-fill: rgb(255 255 255 / 0.1);
+  --hero-btn: #ffffff;
+  --hero-btn-ink: #111111;
+  --hero-edge: transparent; /* Rand des Helden (im Dunkelmodus sichtbar) */
+
+  /* Signal: nur „braucht dich“, immer mit „!“ und Text */
+  --sig: #ffc21a;
+  --sig-ink: #1a1300;
+  --sig-mark: rgb(255 194 26 / 0.55);
+
+  /* Gesundheit: „Nicht bevorzugt“ als mittleres Grau, in beiden Modi gleich (mindestens 3,3:1 gegen Karte,
+     Grund, Held und Tinte, docs/DESIGN.md) */
+  --hl-not: #787878;
+
+  /* Kategorien: Fläche --cat-bg und Schrift --cat-fg, gesetzt über .cat + categoryStyle() (palette.ts) */
+
+  /* Rundungen */
+  --r-xl: 24px; /* Held */
+  --r-lg: 18px; /* Karte, Kachel, Liste, Aufklapper, Signal-Aktion */
+  --r-md: 14px; /* kleine Kachel, Knopf groß, Suchfeld */
+  --r-sm: 8px; /* Marke, Vorschaubild */
+  --r-pill: 999px; /* Knopf, Chip */
+
+  /* Alte Rollen (Kassensturz-Seiten bis zum Umbau): auf die neuen Werte abgebildet */
+  --surf: var(--card-2);
+  --hover: var(--press);
+  --ink-hover: #333333;
+  --ink-press: #4d4d4d;
+  --hatch: #bdbdbd; /* Streifen der Schraffur „Ausgeschlossen“ */
+  --line-box: var(--line-2); /* Kästen, Karten, Fotorahmen */
+  --line-rule: #a6a6a1; /* Abschnittslinien */
+  --line-control: var(--ink); /* Knöpfe, Felder, Auswahl, Segmente */
+  --line-quiet: #a6a6a1; /* bewusst leise Bedienelemente */
+  --off: #a6a6a1; /* deaktiviert: Schrift bzw. Fläche des gefüllten Knopfs */
+  --off-line: var(--line-2); /* deaktiviert: Rahmen */
+
+  /* Rohwerte des Modus, nur für gedrückte oder gefüllte Bedienelemente der alten Seiten
+     (gewählt = Tinte, Schrift darauf = --g-bg) und die Listen nativer Auswahlfelder */
+  --g-bg: #ffffff;
+  --g-ink: #111111;
+  --g-inv-2: #cfcfcf;
+  --g-inv-line: #3d3d3d;
+  --g-inv-hover: #2a2a2a;
+  --g-line: #dbdbdb;
+  --g-rule: #a6a6a6;
+
+  /* Schriftgrößen (alte Seiten) */
+  --fs-xs: 11.5px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-input: 16px; /* ab 16 px zoomt iOS Safari nicht in Eingabefelder */
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-bold: 700;
+  --ls-label: 0.08em;
+  --ls-num: -0.03em;
+
+  /* Große Zahlen (alte Seiten; --hero ist jetzt die Farbe des Helden) */
+  --hero-size: 84px;
+  --hero-eur: 34px;
+  --h1: 60px;
+  --h1-l: 44px;
+
+  /* Linien */
+  --bw: 2px; /* Rahmen von Bedienelementen, gestrichelt „unsicher“ */
+  --bw-s: 1.5px; /* kleine Abzeichen, Rahmen von Chips und Suchfeld */
+
+  /* Abstände (4er-Raster) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --gutter: 16px;
+  --tap: 44px;
+  --hd-h: 56px; /* Kopf ohne Safe-Area (ab 1024 px 64 px) */
+  --sb-w: 272px; /* Seitenleiste aufgeklappt (ab 1024 px) */
+  --sb-w-closed: 76px; /* eingeklappt */
+
+  /* Kategorien-Diagramme */
+  --bar: 12px;
+  --tile-h: 96px;
+  --tile-gap: 4px;
+}
+
+/* Dunkel: einmal für „System“ und einmal für die feste Wahl. Gleiche Werte in beiden Blöcken. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #0e0e0e;
+    --card: #1b1b1b;
+    --card-2: #2a2a2a;
+    --ink: #f2f2f2;
+    --ink-2: #c4c4c4;
+    --muted: #8c8c8c;
+    --line: #262626;
+    --line-2: #3b3b3b;
+    --press: #252525;
+    --scrim: rgb(0 0 0 / 0.6);
+    --hero: #282826;
+    --hero-ink: #f2f2f2;
+    --hero-ink-2: #a9a9a4;
+    --hero-line: rgb(255 255 255 / 0.14);
+    --hero-fill: rgb(255 255 255 / 0.08);
+    --hero-btn: #f2f2f2;
+    --hero-btn-ink: #111111;
+    --hero-edge: rgb(255 255 255 / 0.18);
+    --sig-mark: rgb(255 194 26 / 0.6);
+    --hover: #222222;
+    --ink-hover: #d6d6d6;
+    --ink-press: #b8b8b8;
+    --hatch: #4a4a4a;
+    --line-rule: #5e5e5e;
+    --line-quiet: #5e5e5e;
+    --off: #5e5e5e;
+    --g-bg: #121212;
+    --g-ink: #f2f2f2;
+    --g-inv-2: #3d3d3d;
+    --g-inv-line: #c4c4c4;
+    --g-inv-hover: #dedede;
+    --g-line: #2e2e2e;
+    --g-rule: #5e5e5e;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e0e0e;
+  --card: #1b1b1b;
+  --card-2: #2a2a2a;
+  --ink: #f2f2f2;
+  --ink-2: #c4c4c4;
+  --muted: #8c8c8c;
+  --line: #262626;
+  --line-2: #3b3b3b;
+  --press: #252525;
+  --scrim: rgb(0 0 0 / 0.6);
+  --hero: #282826;
+  --hero-ink: #f2f2f2;
+  --hero-ink-2: #a9a9a4;
+  --hero-line: rgb(255 255 255 / 0.14);
+  --hero-fill: rgb(255 255 255 / 0.08);
+  --hero-btn: #f2f2f2;
+  --hero-btn-ink: #111111;
+  --hero-edge: rgb(255 255 255 / 0.18);
+  --sig-mark: rgb(255 194 26 / 0.6);
+  --hover: #222222;
+  --ink-hover: #d6d6d6;
+  --ink-press: #b8b8b8;
+  --hatch: #4a4a4a;
+  --line-rule: #5e5e5e;
+  --line-quiet: #5e5e5e;
+  --off: #5e5e5e;
+  --g-bg: #121212;
+  --g-ink: #f2f2f2;
+  --g-inv-2: #3d3d3d;
+  --g-inv-line: #c4c4c4;
+  --g-inv-hover: #dedede;
+  --g-line: #2e2e2e;
+  --g-rule: #5e5e5e;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --fs-xs: 12px;
+    --fs-sm: 13px;
+    --fs-md: 14px;
+    --fs-lg: 16px;
+    --fs-xl: 18px;
+    --hero-size: 132px;
+    --hero-eur: 48px;
+    --h1: 64px;
+    --h1-l: 56px;
+    --gutter: clamp(16px, 3vw, 40px);
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --hd-h: 64px;
+  }
+}
+
+/* Held und invertierte Flächen: Kinder benutzen ganz normal --ink, --bg, --line … und bekommen die
+   Werte des Helden (Hell: Schwarz mit weißer Schrift). Wer eine neue Rolle einführt, setzt sie hier mit. */
+.inverse,
+.hero-card {
+  --bg: var(--hero);
+  --card: var(--hero-fill);
+  --card-2: var(--hero-fill);
+  --surf: var(--hero-fill);
+  --ink: var(--hero-ink);
+  --ink-2: var(--hero-ink-2);
+  --muted: var(--hero-ink-2);
+  --line: var(--hero-line);
+  --line-2: var(--hero-line);
+  --press: var(--hero-fill);
+  --hover: var(--hero-fill);
+  --ink-hover: var(--hero-ink-2);
+  --ink-press: var(--hero-ink-2);
+  --line-box: var(--hero-line);
+  --line-rule: var(--hero-ink-2);
+  --line-control: var(--hero-ink);
+  --line-quiet: var(--hero-ink-2);
+  --off: var(--hero-ink-2);
+  --off-line: var(--hero-line);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Kategorie-Farben: palette.ts setzt --cat-*-l/-d inline, hier wird je Modus gewählt. */
+.cat {
+  --cat-bg: var(--cat-bg-l, var(--card-2));
+  --cat-fg: var(--cat-fg-l, var(--ink));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cat {
+    --cat-bg: var(--cat-bg-d, var(--card-2));
+    --cat-fg: var(--cat-fg-d, var(--ink));
+  }
+}
+:root[data-theme='dark'] .cat {
+  --cat-bg: var(--cat-bg-d, var(--card-2));
+  --cat-fg: var(--cat-fg-d, var(--ink));
+}
+
+/* ---- Grundlagen ----------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* Sprünge (scrollIntoView, Anker) landen unter dem klebenden Kopf, nicht dahinter */
+  scroll-padding-top: calc(var(--hd-h) + env(safe-area-inset-top) + 8px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-text);
+  font-size: var(--fs-md);
+  font-weight: var(--w-regular);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+*,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Helfer --------------------------------------------------------------------------------- */
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -80px;
+  z-index: 50;
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: var(--w-bold);
+}
+.skip-link:focus {
+  top: calc(8px + env(safe-area-inset-top));
+}
+.icon {
+  flex: none;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: var(--fs-sm);
+}
+.center {
+  text-align: center;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--ls-num);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: var(--w-bold);
+}
+
+/* ---- Typo ---------------------------------------------------------------------------------- */
+
+/* Label in Versalien (alte Gestaltung); alle sichtbaren Stellen (Seitenkopf, Anmeldung, Dialog, Leiste der
+   Druckausgabe) setzen es leise und ohne Versalien. Feldbezeichnungen: `.field-label` unter „Formulare“. */
+.label,
+.section-title {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--w-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--ls-label);
+  line-height: 1.3;
+}
+
+/* Große Überschrift; --n = Zeichenzahl, damit lange Namen nicht überlaufen */
+.h1 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: clamp(30px, calc((100vw - 2 * var(--gutter)) / (var(--n, 8) * 0.6)), var(--h1-l));
+  font-weight: var(--w-bold);
+  line-height: 0.95;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+.h1-xl {
+  font-size: clamp(34px, calc((100vw - 2 * var(--gutter)) / (var(--n, 8) * 0.58)), var(--h1));
+  line-height: 0.9;
+}
+@media (min-width: 900px) {
+.h1 {
+    font-size: var(--h1-l);
+  }
+.h1-xl {
+    font-size: var(--h1);
+  }
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+}
+/* Zeile über der großen Überschrift (Seitenkopf, Anmeldung): leise, ohne Versalien */
+.page-head .label,
+.login-head .label {
+  color: var(--muted);
+  font: 600 13.5px/1.2 var(--f-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.page-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+}
+.section-hint {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.section-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-size: var(--fs-md);
+  font-weight: var(--w-bold);
+}
+
+/* ---- App-Rahmen (nav.tsx, PLAN.md Abschnitt 25): Kopf auf jeder Seite, Menü und Zeitraum als Panel von links
+   (bis 1023 px), Seitenleiste ab 1024 px ------------------------------------------------------------------ */
+
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.app-body {
+  min-width: 0;
+}
+
+/* Kopf: klebt oben auf jeder Seite (Safe-Area oben). Links Menü, Mitte Zeitraum oder Name oder Weg zurück, rechts
+   Knöpfe der Seite und die Kamera. Grund 90 % mit Unschärfe. */
+.hd {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-top: env(safe-area-inset-top);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+}
+.hd-in {
+  min-height: var(--hd-h);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+}
+/* Menüknopf: Zahl im Amber-Kreis oben rechts (Prüfen), drehender Bogen um den Knopf (Fotos werden gelesen) */
+.hd-menu {
+  position: relative;
+}
+.hd-menu .nav-count {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.hd-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.hd-ring circle {
+  fill: none;
+  stroke-width: 2.2;
+}
+.hd-ring-track {
+  stroke: var(--line-2);
+}
+.hd-ring-arc {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-dasharray: 30 99;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* Mitte: Zeitraum mit ‹ › bzw. Name der Seite. Am Handy ein Container (`hdmid`): Ist er schmal (320 px breite
+   Handys), steht der Monat kurz da („Sep 2026“, der volle Name im aria-label); ‹ › bleiben 44 px. */
+.hd-mid {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container: hdmid / inline-size;
+}
+.hd-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  font: 700 21px/1 var(--f-display);
+  letter-spacing: 0.003em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hd-step:disabled {
+  color: var(--line-2);
+  background: none;
+  cursor: default;
+}
+.hd-pick {
+  min-width: 0;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink);
+  font: 700 21px/1 var(--f-display);
+  letter-spacing: 0.003em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hd-pick:hover,
+.hd-pick:active,
+.hd-pick[aria-expanded='true'] {
+  background: var(--press);
+}
+.hd-pick .icon {
+  color: var(--muted);
+}
+.hd-pick-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hd-span-free .hd-pick {
+  font-size: 18px;
+}
+.hd-short {
+  display: none;
+}
+/* „‹ September 2026 ⌄ ›“ braucht gut 264 px; darunter der kurze Name, ein langer eigener Zeitraum etwas kleiner */
+@container hdmid (max-width: 264px) {
+  .hd-long {
+    display: none;
+  }
+  .hd-short {
+    display: inline;
+  }
+}
+@container hdmid (max-width: 239px) {
+  .hd-span-free .hd-pick {
+    font-size: 16px;
+  }
+}
+/* Unterseiten: Weg zurück links, Knöpfe der Seite (Mehr, Blättern) rechts vor der Kamera. Reicht der Platz nicht
+   für „‹ Positionen“ (320 px mit Blättern), bleibt nur der Pfeil (44 px; der Name steht im aria-label). */
+.hd-back-slot {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  container: hdback / inline-size;
+}
+@container hdback (max-width: 119px) {
+  .hd-back-slot .hd-back {
+    width: var(--tap);
+    justify-content: center;
+    padding: 0;
+  }
+  .hd-back .hd-back-t,
+  .hd-back .hd-back-chev {
+    display: none;
+  }
+  .hd-back .hd-back-arrow {
+    display: grid;
+  }
+}
+.hd-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 10px 0 2px;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  font: 500 16px/1 var(--f-text);
+  text-decoration: none;
+}
+.hd-back-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hd-back-chev {
+  display: grid;
+}
+.hd-back-arrow {
+  display: none;
+}
+.hd-back:hover {
+  background: var(--press);
+}
+.hd-fill {
+  display: none;
+}
+.hd-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.hd-end:empty {
+  display: none;
+}
+/* Kamera: runder Knopf in Tinte (am Desktop „Bon fotografieren“); auf Hochladen mit Ring */
+.hd-cam {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 15px/1 var(--f-text);
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.hd-cam:hover {
+  background: var(--ink-hover);
+}
+.hd-cam:active {
+  background: var(--ink-press);
+}
+.hd-cam[aria-current='page'] {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+}
+.hd-cam-t {
+  display: none;
+}
+
+/* Zähler „offen“ an Prüfen (Menüknopf, eingeklappte Seitenleiste): Zahl im Amber-Kreis – die Zahl ist das Zeichen
+   (DESIGN.md Grundregel 2), der Name steht im aria-label. Nie ohne Zahl. */
+.nav-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--sig);
+  color: var(--sig-ink);
+  font: 700 13px/20px var(--f-display);
+  text-align: center;
+}
+
+.main {
+  padding-bottom: calc(var(--s-8) + env(safe-area-inset-bottom));
+}
+
+/* Panel (Menü, Zeitraum): natives <dialog> über den ganzen Bildschirm, gleitet von links herein; ab 600 px
+   höchstens 420 px breit, daneben abgedunkelt. Seite dahinter fest (html.sh-open), Inhalt scrollt für sich. */
+.pn {
+  --pn-box: var(--card);
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+}
+.pn[open] {
+  display: flex;
+  flex-direction: column;
+  animation: pn-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pn.is-closing {
+  animation: pn-out 0.18s ease-in forwards;
+}
+.pn::backdrop {
+  background: var(--scrim);
+  animation: sh-fade 0.26s;
+}
+@keyframes pn-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes pn-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@media (min-width: 600px) {
+  .pn {
+    width: 420px;
+    border-right: 1px solid var(--line-2);
+  }
+}
+/* Kopf des Panels: das Kreuz steht, wo der Menüknopf stand */
+.pn-head {
+  flex: none;
+  min-height: calc(var(--hd-h) + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+}
+.pn-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  font: 700 21px/1 var(--f-display);
+  letter-spacing: 0.003em;
+}
+.pn-sp {
+  flex: none;
+  width: var(--tap);
+}
+.pn-done {
+  display: none;
+}
+.pn-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+/* Menü: Gruppen mit leiser Überschrift, Zeilen (52 px) in Karten; aktuelle Seite in Tinte */
+.pn-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pn-lbl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 2px;
+  color: var(--muted);
+  font: 600 13.5px/1.2 var(--f-text);
+}
+.pn-nav .pn-lbl:not(:first-child) {
+  margin-top: 14px;
+}
+.pn-cam[aria-current='page'] {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+}
+.pn-list {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: var(--r-lg);
+  background: var(--pn-box);
+}
+.pn-list-sep {
+  margin-top: 14px;
+}
+.pn-row {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  font: 500 17px/1.2 var(--f-text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pn-row:hover,
+.pn-row:active {
+  background: var(--press);
+}
+.pn-row[aria-current='page'],
+.pn-row[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.pn-row-t {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pn-row .sigtag {
+  padding: 3px 8px 3px 3px;
+  font-size: 13px;
+}
+.pn-run {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font: 500 13.5px/1 var(--f-text);
+  white-space: nowrap;
+}
+.pn-row[aria-current='page'] .pn-run {
+  color: inherit;
+}
+
+/* Zeitraum-Panel: was gewählt ist, Schnell, Monate nach Jahr, eigener Zeitraum */
+.pn-now {
+  margin: 0 4px 16px;
+  color: var(--muted);
+  font: 400 13.5px/1.4 var(--f-text);
+}
+.pn-now b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.sp {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.sp > section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-q {
+  gap: 10px;
+  font-size: 16px;
+}
+.sp-q-sub {
+  flex: none;
+  color: var(--muted);
+  font: 400 13.5px/1.2 var(--f-text);
+  white-space: nowrap;
+}
+.sp-q[aria-pressed='true'] .sp-q-sub {
+  color: inherit;
+}
+.sp-yblock + .sp-yblock {
+  margin-top: 10px;
+}
+.sp-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-bottom: 8px;
+}
+.sp-year-t {
+  margin: 0 4px;
+  font: 700 22px/1 var(--f-display);
+  letter-spacing: 0.003em;
+}
+.sp-ybtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--pn-box);
+  color: var(--ink);
+  font: 500 14.5px/1 var(--f-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sp-m {
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--pn-box);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sp-m-name {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font: 600 15px/1 var(--f-text);
+}
+.sp-m-name small {
+  color: var(--muted);
+  font: 500 12px/1 var(--f-text);
+}
+.sp-m-amt {
+  color: var(--muted);
+  font: 500 12.5px/1 var(--f-num);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.sp-m.is-future .sp-m-name {
+  color: var(--muted);
+  font-weight: 500;
+}
+.sp-m:hover,
+.sp-ybtn:hover {
+  background: var(--press);
+}
+.sp-m[aria-pressed='true'],
+.sp-ybtn[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.sp-m[aria-pressed='true'] .sp-m-name,
+.sp-m[aria-pressed='true'] small,
+.sp-m[aria-pressed='true'] .sp-m-amt {
+  color: inherit;
+}
+.sp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--pn-box);
+}
+.sp-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sp-dates .field,
+.sp-dates .input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Seitenleiste: erst ab 1024 px (darunter der Menüknopf) */
+.sb-slot {
+  display: none;
+}
+
+/* Musterseite /bausteine: Kopf als Beispiel (klebt nicht), Menüknöpfe in einer Reihe */
+.b-nav {
+  overflow: hidden;
+  padding: 0;
+}
+.b-nav .b-hd {
+  position: relative;
+}
+.b-nav .b-hd + .b-hd {
+  border-top: 1px solid var(--line);
+}
+.b-menus {
+  display: flex;
+  gap: 16px;
+  padding: 8px 4px;
+}
+.b-menu {
+  --pn-box: var(--card);
+}
+
+@media (min-width: 761px) {
+  .mobile-only {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  /* Kopf über dem Inhalt: links Zeitraum (bzw. Name oder Weg zurück), rechts „Bon fotografieren“ */
+  .hd {
+    border-bottom-color: var(--line-2);
+  }
+  .hd-in {
+    gap: 8px;
+    padding: 0 var(--gutter);
+  }
+  .hd-menu:not(.is-demo) {
+    display: none;
+  }
+  .hd-mid,
+  .hd-name,
+  .hd-back-slot {
+    flex: 0 1 auto;
+    container-type: normal;
+  }
+  .hd-mid {
+    justify-content: flex-start;
+    gap: 2px;
+    margin-left: -10px;
+  }
+  .hd-name {
+    text-align: left;
+    font-size: 26px;
+  }
+  .hd-back-slot {
+    margin-left: -10px;
+  }
+  .hd-back {
+    padding: 0 12px 0 4px;
+  }
+  .hd-pick {
+    gap: 4px;
+    padding: 0 8px 0 12px;
+    font-size: 26px;
+  }
+  .hd-span-free .hd-pick {
+    font-size: 24px;
+  }
+  .hd-fill {
+    display: block;
+    flex: 1 1 auto;
+  }
+  .hd-cam {
+    width: auto;
+    padding: 0 18px 0 14px;
+  }
+  .hd-cam[aria-current='page'] {
+    box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink);
+  }
+  .hd-cam-t {
+    display: inline;
+  }
+  .main {
+    padding-bottom: var(--s-10);
+  }
+
+  /* Zeitraum als Kasten unter dem Zeitraum im Kopf (760 px, zwei Spalten), Lage aus nav.tsx (--pn-x, --pn-y) */
+  .pn-anchored {
+    --pn-box: var(--card-2);
+    inset: var(--pn-y, 72px) auto auto var(--pn-x, 300px);
+    width: min(760px, calc(100vw - var(--pn-x, 300px) - 24px));
+    height: auto;
+    max-height: calc(100dvh - var(--pn-y, 72px) - 24px);
+    border: 0;
+    border-radius: var(--r-xl);
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .pn-anchored[open] {
+    animation: sh-pop 0.2s ease-out;
+  }
+  .pn-anchored.is-closing {
+    animation: none;
+  }
+  .pn-anchored .pn-head {
+    min-height: 0;
+    padding: 16px 12px 10px 24px;
+    border: 0;
+  }
+  .pn-anchored .pn-x,
+  .pn-anchored .pn-sp {
+    display: none;
+  }
+  .pn-anchored .pn-title {
+    text-align: left;
+    font: 700 24px/1.05 var(--f-display);
+  }
+  .pn-anchored .pn-done {
+    display: inline-flex;
+    align-items: center;
+  }
+  .pn-anchored .pn-body {
+    padding: 0 20px 24px;
+  }
+  .pn-anchored .sp {
+    display: grid;
+    grid-template-columns: 344px minmax(0, 1fr);
+    grid-template-areas: 'quick months' 'own months';
+    align-items: start;
+    gap: 20px 28px;
+  }
+  .pn-anchored .sp-quick {
+    grid-area: quick;
+  }
+  .pn-anchored .sp-months {
+    grid-area: months;
+  }
+  .pn-anchored .sp-own {
+    grid-area: own;
+  }
+  .pn-anchored .sp-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pn-anchored .sp-q {
+    font-size: 15px;
+  }
+  .pn-anchored .sp-q-sub {
+    font-size: 13px;
+  }
+
+  /* Seitenleiste: aufgeklappt 272 px, eingeklappt 76 px; klebt und ist so hoch wie das Fenster */
+  .sb-slot {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    width: var(--sb-w);
+    height: 100vh;
+    height: 100dvh;
+    transition: width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sb-slot.is-closed {
+    width: var(--sb-w-closed);
+  }
+  .sb {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: calc(12px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 1px solid var(--line-2);
+    background: var(--bg);
+  }
+  /* 1024–1279 px: aufgeklappt über dem Inhalt, daneben abgedunkelt; schließt nach der Wahl, mit Esc und daneben */
+  .sb.sb-over {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 41;
+    width: var(--sb-w);
+    animation: sb-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes sb-in {
+    from {
+      width: var(--sb-w-closed);
+    }
+  }
+  .sb-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: var(--scrim);
+    cursor: default;
+    animation: sh-fade 0.22s;
+  }
+  .sb-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 52px;
+    margin-bottom: 4px;
+  }
+  .sb-brand {
+    padding-left: 10px;
+    font: 700 24px/1 var(--f-display);
+    letter-spacing: 0.003em;
+    white-space: nowrap;
+  }
+  .sb-toggle {
+    color: var(--ink-2);
+  }
+  .sb-toggle:hover {
+    color: var(--ink);
+  }
+  .sb-lbl {
+    margin: 14px 12px 6px;
+    color: var(--muted);
+    font: 600 12.5px/1.2 var(--f-text);
+    white-space: nowrap;
+  }
+  .sb-rule {
+    flex: none;
+    display: block;
+    height: 1px;
+    margin: 12px 8px;
+    background: var(--line-2);
+  }
+  .sb-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sb-row {
+    position: relative;
+    min-height: var(--tap);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 10px 0 12px;
+    border-radius: var(--r-pill);
+    color: var(--ink);
+    font: 500 15px/1.2 var(--f-text);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .sb-row:hover {
+    background: var(--press);
+  }
+  .sb-row[aria-current='page'] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .sb-row-t {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sb-run {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+    font: 500 13px/1 var(--f-text);
+  }
+  .sb-row[aria-current='page'] .sb-run {
+    color: inherit;
+  }
+  .sb-foot {
+    margin-top: auto;
+    padding-top: 8px;
+  }
+  .sb-foot .sb-rule {
+    margin-top: 0;
+  }
+  /* eingeklappt: nur Zeichen; Zähler, „!“ oder Bogen oben rechts am Zeichen */
+  .sb-closed .sb-top {
+    justify-content: center;
+  }
+  .sb-closed .sb-row {
+    justify-content: center;
+    padding: 0;
+  }
+  .sb-badge {
+    position: absolute;
+    top: -1px;
+    right: 0;
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .sb-row[aria-current='page'] .sb-badge {
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  .sb-bang,
+  .sb-spin {
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+  .sb-bang {
+    background: var(--sig);
+  }
+  .sb-bang .bang {
+    width: 14px;
+    height: 14px;
+    font-size: 10.5px;
+  }
+  .sb-spin {
+    background: var(--bg);
+    color: var(--ink);
+  }
+}
+
+.page {
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: var(--s-3) var(--gutter) var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.page-narrow {
+  max-width: calc(760px + 2 * var(--gutter));
+}
+@media (min-width: 761px) {
+  .page {
+    padding-top: 32px;
+  }
+}
+@media (min-width: 900px) {
+  .page {
+    gap: var(--s-6);
+  }
+}
+
+/* Fuß der Anmeldeseite mit dem Umschalter der Darstellung (angemeldet steht er unter „Einstellungen“) */
+.app-foot {
+  max-width: 1376px;
+  margin: var(--s-8) auto 0;
+  padding: var(--s-4) var(--gutter) 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+  border-top: 1px solid var(--line-2);
+  color: var(--muted);
+  font: 400 13px/1.4 var(--f-text);
+}
+.theme-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---- Knöpfe ---------------------------------------------------------------------------------- */
+
+/* Zweitknopf: Umriss in Tinte. Hauptknopf (.btn-primary): Fläche in Tinte. Auf dem Helden kehren sich
+   beide von selbst um (.hero-card setzt --ink, --bg …). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  padding: 0 18px;
+  border: var(--bw) solid var(--line-control);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: 500 15px/1.1 var(--f-text);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.btn:hover,
+.btn:active {
+  background: var(--press);
+}
+.btn:disabled {
+  border-color: var(--off-line);
+  background: transparent;
+  color: var(--off);
+  cursor: default;
+}
+.btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+.btn-primary:hover {
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
+}
+.btn-primary:active {
+  background: var(--ink-press);
+  border-color: var(--ink-press);
+}
+.btn-primary:disabled {
+  background: var(--off);
+  border-color: var(--off);
+  color: var(--bg);
+}
+/* groß: volle Breite, abgerundetes Rechteck (Fuß eines Sheets, Antworten, Kamera) */
+.btn-big {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 16px;
+  font-size: 16px;
+}
+.btn-small {
+  padding: 0 14px;
+  font-size: 14px;
+}
+.btn-icon {
+  width: var(--tap);
+  padding: 0;
+}
+.btn-quiet {
+  border-color: transparent;
+  color: var(--ink-2);
+}
+.btn-quiet:hover {
+  color: var(--ink);
+}
+.btn-quiet:disabled {
+  border-color: transparent;
+  color: var(--off);
+}
+/* Hinweis als Knopf („Datum fehlt – eintragen“): Amber mit „!“ und Text */
+.btn-hint {
+  padding-left: 8px;
+  border-color: var(--sig);
+  background: var(--sig);
+  color: var(--sig-ink);
+}
+.btn-hint:hover,
+.btn-hint:active {
+  background: var(--sig);
+  filter: brightness(0.95);
+}
+.btn-hint .mark {
+  width: 20px;
+  height: 20px;
+  border-color: var(--sig-ink);
+  background: var(--sig-ink);
+  color: var(--sig);
+}
+
+/* ---- Formulare ------------------------------------------------------------------------------ */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+/* Feldbezeichnung: leise, ohne Versalien (wie die Überschriften `.f-label` in Sheets) */
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  color: var(--muted);
+  font: 600 13.5px/1.2 var(--f-text);
+}
+.field-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-2);
+}
+.input,
+.select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: var(--bw-s) solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--f-text);
+  font-size: var(--fs-input);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.input:hover,
+.select:hover {
+  border-color: var(--muted);
+}
+.input:focus,
+.select:focus {
+  border-color: var(--ink);
+}
+.input[type='date'] {
+  min-width: 10em;
+}
+.input-num {
+  text-align: right;
+  font-family: var(--f-num);
+  letter-spacing: var(--ls-num);
+}
+/* ungültig: braucht dich – Rahmen in Amber, dazu immer .field-error mit „!“ und Text */
+.input[aria-invalid='true'] {
+  border-color: var(--sig);
+  box-shadow: 0 0 0 1px var(--sig);
+}
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.select-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  color: var(--ink);
+}
+.select-wrap .select {
+  padding-right: 40px;
+  cursor: pointer;
+}
+.select-wrap > .icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  font-size: 15px;
+  cursor: pointer;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  align-items: end;
+  gap: var(--s-3) var(--s-4);
+}
+.field-wide {
+  grid-column: 1 / -1;
+}
+@media (min-width: 700px) {
+  .field-wide {
+    grid-column: span 2;
+  }
+}
+
+/* Eingabe, die wie Text aussieht, bis man sie berührt */
+.input-inline {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 6px;
+  border: var(--bw-s) solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-family: var(--f-text);
+  font-size: var(--fs-input);
+}
+.input-inline:hover {
+  border-color: var(--line-2);
+}
+.input-inline:focus {
+  border-color: var(--ink);
+  background: var(--card);
+}
+.input-inline:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.input-inline[aria-invalid='true'] {
+  border-color: var(--sig);
+  box-shadow: 0 0 0 1px var(--sig);
+}
+
+/* ---- Segment-Umschalter, Chips ---------------------------------------------------------------- */
+
+/* Segment-Umschalter: Spur in Karte-2, gewählt in Tinte */
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+}
+.segmented button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--f-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segmented button:hover {
+  color: var(--ink);
+}
+.segmented button:active {
+  background: var(--press);
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.segmented-sm button {
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+
+/* Chip (Filter, Schnellabfrage): Pille auf Karte, gewählt in Tinte mit Haken. Mit Kategorie ein
+   Farbkreis davor; der Haken steht gewählt im Farbkreis – nie nur Farbe. */
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--tap);
+  padding: 0 15px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--card);
+  box-shadow: inset 0 0 0 var(--bw-s) var(--line-2);
+  color: var(--ink);
+  font: 500 14px/1.15 var(--f-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.chip:hover {
+  box-shadow: inset 0 0 0 var(--bw-s) var(--muted);
+}
+.chip:active {
+  background: var(--press);
+}
+.chip[aria-pressed='true'] {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--bg);
+}
+.chip:has(.chip-box) {
+  padding-left: 8px;
+}
+.chip-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+}
+.chip[aria-pressed='true'] .chip-box {
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.chip-box-none {
+  border: var(--bw-s) dashed currentColor;
+  background: transparent;
+}
+.chip-count {
+  color: var(--muted);
+  font: 500 12.5px/1 var(--f-num);
+  letter-spacing: var(--ls-num);
+}
+.chip[aria-pressed='true'] .chip-count {
+  color: inherit;
+  opacity: 0.75;
+}
+.chip-remove {
+  padding: 0 10px 0 15px;
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--bg);
+}
+.chip-remove:hover {
+  background: var(--ink-hover);
+  box-shadow: none;
+}
+
+/* ---- Status: Abzeichen und Zeichen ------------------------------------------------------------ */
+
+/* ok = Tinte mit Haken; unsicher = gestrichelt mit „?“; nicht lesbar = gestrichelt mit „✕“;
+   Hinweis (braucht dich) = Amber mit „!“; Info = Fläche ohne Zeichen. Immer mit Text. */
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 6px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border: var(--bw-s) solid transparent;
+  border-radius: 6px;
+  font: 600 12px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+.badge-md {
+  min-height: var(--tap);
+  padding: 0 var(--s-3) 0 var(--s-2);
+  border-radius: var(--r-pill);
+  font-size: 14px;
+}
+.badge-ok {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.badge-uncertain,
+.badge-unreadable {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+.badge-hint {
+  background: var(--sig);
+  border-color: var(--sig);
+  color: var(--sig-ink);
+}
+.badge-neutral {
+  background: var(--card-2);
+  color: var(--ink-2);
+}
+.read-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* 26-px-Zeichen vor einer Zeile (rund) */
+.mark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: var(--bw) solid transparent;
+  border-radius: 50%;
+  font: 700 14px/1 var(--f-display);
+}
+.mark-ok {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.mark-uncertain,
+.mark-unreadable {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+.mark-hint {
+  background: var(--sig);
+  border-color: var(--sig);
+  color: var(--sig-ink);
+}
+.mark-wait {
+  border-color: var(--line-2);
+  color: var(--ink-2);
+}
+.mark-run {
+  border-color: var(--ink);
+}
+/* Drehender Bogen (`Icon name="running"`): überall, auch in Knöpfen und Zeilen. */
+.icon-spin {
+  animation: spin 1.1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- Hinweise, Leer- und Ladezustände --------------------------------------------------------- */
+
+/* Fehler im Ablauf (ErrorBox): Karte mit Amber-Zeichen „!“ und Text */
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  font: 500 15px/1.35 var(--f-text);
+}
+.alert-text {
+  flex: 1 1 200px;
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 12px 16px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  font-size: 15px;
+}
+.notice a {
+  font-weight: 600;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: 22px 20px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.empty-title {
+  color: var(--ink);
+  font: 700 22px/1.1 var(--f-display);
+}
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-6) 0;
+  color: var(--muted);
+  font: 500 14px/1 var(--f-text);
+}
+.loading-bar {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.loading-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: 2px;
+  background: var(--ink);
+  animation: slide 1.1s ease-in-out infinite alternate;
+}
+@keyframes slide {
+  to {
+    transform: translateX(150%);
+  }
+}
+
+/* ---- Große Zahlen ----------------------------------------------------------------------------- */
+
+/* Riesige Summe. --n = Zeichenzahl; schmale Displays verkleinern, damit nichts überläuft. */
+.hero-amount {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.hero-num {
+  /* Helix Mono: 0,6 em je Zeichen, mit -0,05 em Laufweite 0,55 em */
+  /* Untergrenze 28 px: Gilt die Breite kurz als 0, würde die Rechnung negativ, die Schrift also 0 px
+     und unsichtbar. Einmal in einer ganzseitigen Aufnahme von Chromium beobachtet (nur diese Zahl
+     fehlte), danach nicht mehr nachzustellen – die Grenze schadet nie und verhindert es sicher. */
+  font-size: max(28px, min(var(--hero-size), calc((100vw - 2 * var(--gutter) - 1.2 * var(--hero-eur)) / (var(--n, 6) * 0.56))));
+  font-weight: var(--w-bold);
+  line-height: 0.9;
+  font-family: var(--f-display);
+  letter-spacing: -0.012em;
+}
+/* In Spalten: Breite des Containers statt des Fensters zugrunde legen */
+.hero,
+.fit-box {
+  container-type: inline-size;
+}
+:is(.hero, .fit-box) .hero-num {
+  font-size: max(28px, min(var(--hero-size), calc((100cqi - 1.2 * var(--hero-eur)) / (var(--n, 6) * 0.56))));
+}
+.hero-eur {
+  font-family: var(--f-display);
+  font-size: var(--hero-eur);
+  font-weight: var(--w-medium);
+  line-height: 1;
+}
+
+/* ---- Kategorien ----------------------------------------------------------------------------- */
+
+.cat-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  font: 600 12px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+.cat-tag-md {
+  padding: 5px 9px;
+  font-size: 13.5px;
+}
+.cat-tag-none {
+  padding: 2px 6px 2px 4px;
+  border: var(--bw-s) dashed var(--ink);
+  color: var(--ink);
+}
+.cat-swatch {
+  flex: none;
+  display: inline-block;
+  border-radius: 3px;
+  background: var(--cat-bg);
+}
+.cat-swatch-none {
+  border: var(--bw-s) dashed var(--ink);
+}
+
+/* Kategorie-Auswahl: sichtbarer Chip, darüber ein unsichtbares <select> (ui.tsx CategorySelect) */
+.cat-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--tap);
+}
+.cat-pick-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  font: 600 13px/1.2 var(--f-text);
+}
+.cat-pick-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cat-pick-none .cat-pick-face {
+  border: var(--bw-s) dashed var(--line-control);
+  background: transparent;
+  color: var(--ink);
+}
+.cat-pick-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px; /* kein Zoom in iOS Safari */
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.cat-pick-select:disabled {
+  cursor: default;
+}
+.cat-pick:hover .cat-pick-face {
+  filter: brightness(0.94);
+}
+.cat-pick-none:hover .cat-pick-face {
+  filter: none;
+  background: var(--hover);
+}
+.cat-pick:has(.cat-pick-select:focus-visible) .cat-pick-face {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.cat-pick:has(.cat-pick-select:disabled) .cat-pick-face {
+  opacity: 0.6;
+}
+.cat-pick-field {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+}
+.cat-pick-field .cat-pick-face {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  font-size: 15px;
+}
+.cat-pick-field .cat-pick-name {
+  flex: 1;
+}
+.cat-pick-field.cat-pick-none .cat-pick-face {
+  border: var(--bw) dashed var(--line-control);
+}
+.cat-pick-select option,
+.select option {
+  background: var(--g-bg);
+  color: var(--g-ink);
+}
+
+/* „Ausgeschlossen“ / „Nicht im Haushaltsbuch“ (PLAN.md Abschnitt 14): keine Kategoriefarbe, sondern
+   die graue Fläche aus palette.ts, fein schraffiert (andere Richtung und heller als „unklassifiziert“),
+   immer mit Zeichen (Kreis mit Strich) und Text. Kommt in keinem Diagramm vor. */
+.cat-tag.cat-excluded,
+.cat-swatch.cat-excluded,
+.cat-excluded .cat-pick-face,
+.chip.cat-excluded:not([aria-pressed='true']) .chip-box,
+.chip.cat-excluded[aria-pressed='true'],
+.cat-option.cat-excluded:not(.is-checked) .cat-option-box,
+.cat-option.cat-excluded.is-checked {
+  background-image: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 7px);
+}
+.cat-swatch.cat-excluded {
+  box-shadow: inset 0 0 0 var(--bw-s) var(--ink-2);
+}
+.cat-tag.cat-excluded {
+  padding: 2px 7px 2px 5px;
+  border: var(--bw-s) solid var(--ink-2);
+}
+.cat-tag-md.cat-excluded {
+  padding: 4px 9px 4px 7px;
+}
+
+/* ---- Bausteine Richtung C (ui.tsx; docs/DESIGN.md „Bausteine“) ------------------------------------ */
+
+/* Seitenspalte umgebauter Seiten: eine Spalte von Karten, Abstand 10 px; Abschnitte (.sec) 26 px */
+.view {
+  width: 100%;
+  max-width: calc(720px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 12px var(--gutter) var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.view-wide {
+  max-width: calc(1200px + 2 * var(--gutter));
+}
+@media (min-width: 761px) {
+  .view {
+    padding-top: 28px;
+  }
+}
+.view > * {
+  min-width: 0;
+}
+.sec {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sec > .more-btn {
+  margin-top: 0;
+}
+
+/* Held: die eine dunkle Karte pro Bildschirm. Große Zahl mit kleinen Cents, Satz darunter, „i“ oben rechts. */
+.hero-card {
+  position: relative;
+  padding: 16px 18px 20px;
+  border-radius: var(--r-xl);
+  box-shadow: inset 0 0 0 1.5px var(--hero-edge);
+  container-type: inline-size;
+}
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 10px;
+}
+.hero-label {
+  color: var(--ink-2);
+  font: 500 14.5px/1.25 var(--f-text);
+}
+/* Knopf oben links im Helden, z. B. der Monat mit Pfeil nach unten (öffnet ein Sheet) */
+.hero-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin-left: -2px;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 15px/1 var(--f-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.hero-pick .icon {
+  color: var(--ink-2);
+}
+/* --n = Zeichen vor dem Komma; schrumpft, damit nichts überläuft (Barlow-Ziffer ≈ 0,5 em) */
+.hero-big {
+  margin: 0;
+  font: 700 80px/0.86 var(--f-display);
+  font-size: max(36px, min(80px, calc(100cqi / (var(--n, 5) * 0.5 + 1.3))));
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+.hero-big small,
+.amount small {
+  font-size: 0.44em;
+  letter-spacing: 0;
+  margin-left: 1px;
+}
+.hero-sent {
+  margin: 14px 0 0;
+  color: var(--ink-2);
+  font: 400 15.5px/1.4 var(--f-text);
+}
+.hero-sent b,
+.hero-sent strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* Fläche im Helden (z. B. „Summe stimmt“) */
+.hero-fill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--hero-fill);
+  font: 500 15px/1.25 var(--f-text);
+}
+.hero-fill small {
+  display: block;
+  color: var(--ink-2);
+  font: 400 13px/1.3 var(--f-text);
+}
+
+/* „i“: Erklärung hinter einem Knopf, öffnet ein Sheet. Im Helden in dessen Nebenfarbe. */
+.ibtn {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  margin: -6px -10px -6px 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ibtn span {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: 700 15px/1 var(--f-display);
+}
+.ibtn:hover {
+  color: var(--ink);
+}
+/* oben rechts im Helden vor dem „i“ (Hero `end`): runde Knöpfe, leise wie das „i“ */
+.hero-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.hero-end .icon-btn {
+  margin: -6px 0;
+  color: var(--muted);
+}
+.hero-end .icon-btn:hover {
+  color: var(--ink);
+}
+
+/* Signal-Aktion: die eine Aufgabe („Zu prüfen“). Amber mit Zahl, „!“, Titel, Unterzeile und rundem Pfeil. */
+.act {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 12px 12px 12px 16px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--sig);
+  color: var(--sig-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.act:active {
+  filter: brightness(0.95);
+}
+.act-n {
+  min-width: 28px;
+  font: 700 44px/1 var(--f-display);
+  text-align: center;
+}
+.act-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.act-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 21px/1 var(--f-display);
+}
+.act-sub {
+  font: 400 13.5px/1.3 var(--f-text);
+  opacity: 0.82;
+}
+.act-go {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sig-ink);
+  color: var(--sig);
+}
+
+/* „!“ im Kreis: steht in jedem Amber-Element (Signal-Aktion, Marke, Kachel) */
+.bang {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--sig-ink);
+  color: var(--sig);
+  font: 700 12px/1 var(--f-display);
+  font-style: normal;
+}
+/* Signal-Marke klein (in Listen) und groß (im Helden): Amber, „!“ und Text */
+.sigtag,
+.kick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--sig);
+  color: var(--sig-ink);
+  white-space: nowrap;
+}
+.sigtag {
+  padding: 3px 7px 3px 3px;
+  border-radius: 6px;
+  font: 600 12px/1.2 var(--f-text);
+}
+.sigtag .bang {
+  width: 15px;
+  height: 15px;
+  font-size: 11px;
+}
+.kick {
+  padding: 6px 11px 6px 7px;
+  border-radius: var(--r-pill);
+  font: 600 13.5px/1 var(--f-text);
+}
+
+/* Abschnittskopf: Überschrift links (optional mit Zahl), Link rechts */
+.sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  margin: 0 2px 2px;
+}
+.sec-h h2,
+.sec-h h3 {
+  margin: 0;
+  font: 700 23px/1 var(--f-display);
+  letter-spacing: 0.003em;
+}
+.sec-h h2 em,
+.sec-h h3 em {
+  margin-left: 6px;
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 500;
+}
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  margin-right: -4px;
+  padding: 0 0 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 14.5px/1 var(--f-text);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lnk:hover {
+  color: var(--ink);
+}
+
+/* Kacheln: zwei Spalten am Handy; Kategorie als Fläche (.cat), sonst Karte */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 761px) {
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 94px;
+  padding: 12px 13px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tile.cat {
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+}
+a.tile:active,
+button.tile:active {
+  filter: brightness(0.94);
+}
+button.tile {
+  cursor: pointer;
+}
+.tile-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 13.5px/1.2 var(--f-text);
+}
+.tile-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tile-amt {
+  font: 700 29px/0.95 var(--f-display);
+  white-space: nowrap;
+}
+.tile-amt small {
+  font-size: 0.58em;
+}
+.tile-pct {
+  font: 500 12.5px/1 var(--f-text);
+  opacity: 0.8;
+}
+.tile-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.tile-dots .dot {
+  margin: 0;
+}
+/* unklassifiziert: gestrichelt mit „?“ statt Farbe */
+.tile-none {
+  border: var(--bw) dashed var(--ink-2);
+  background: transparent;
+}
+/* Kachel „braucht dich“: Amber mit „!“ im Namen */
+.tile-sig {
+  background: var(--sig);
+  color: var(--sig-ink);
+}
+.tiles-s .tile {
+  min-height: 64px;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+}
+.tiles-s .tile-name {
+  font-size: 12.5px;
+}
+.tiles-s .tile-amt {
+  font-size: 23px;
+}
+
+/* Karte und Liste */
+.card {
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.card-pad {
+  padding: 14px 16px;
+}
+.list {
+  margin: 0;
+  padding: 0 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  list-style: none;
+  overflow: hidden;
+}
+.list > * + * {
+  border-top: 1px solid var(--line);
+}
+/* Zeile: Farbpunkt der Kategorie, Name mit Unterzeile, Betrag in Helix Mono */
+.row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 11px;
+  padding: 11px 0;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.row-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+a.row,
+button.row {
+  width: calc(100% + 28px);
+  margin-inline: -14px;
+  padding-inline: 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+a.row:active,
+button.row:active {
+  background: var(--press);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--cat-bg);
+}
+.dot-none {
+  border: 1.5px dashed var(--ink-2);
+  background: transparent;
+}
+.dot-excluded {
+  border: 1.5px solid var(--ink-2);
+  background: repeating-linear-gradient(45deg, var(--hatch) 0 1.5px, transparent 1.5px 3px);
+}
+.r-name {
+  font: 400 15px/1.3 var(--f-text);
+  overflow-wrap: anywhere;
+}
+.r-sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font: 400 12.5px/1.35 var(--f-text);
+}
+.r-amt {
+  padding-top: 1px;
+  font: 500 14px/1.4 var(--f-num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  text-align: right;
+  white-space: nowrap;
+}
+.r-amt small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font: 400 12px/1.35 var(--f-num);
+}
+/* Kopf einer Gruppe über einer Liste (z. B. Tag mit Tagessumme) */
+.group-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 4px 8px;
+}
+.group-h b {
+  font: 700 18px/1 var(--f-display);
+}
+.group-h span {
+  color: var(--muted);
+  font: 500 13px/1 var(--f-num);
+  letter-spacing: -0.03em;
+}
+
+/* „Mehr zeigen“ unter einer Liste */
+.more-btn {
+  width: 100%;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card-2);
+  color: var(--ink);
+  font: 500 15px/1 var(--f-text);
+  cursor: pointer;
+}
+.more-btn:active {
+  background: var(--press);
+}
+.more-btn[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+/* Aufklapper: Details eingeklappt in einer Karte (mehrere untereinander mit Trennlinie) */
+.acc {
+  padding: 0 16px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.acc > details + details {
+  border-top: 1px solid var(--line);
+}
+.acc summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  list-style: none;
+  cursor: pointer;
+}
+.acc summary::-webkit-details-marker {
+  display: none;
+}
+.acc-t {
+  flex: 1;
+  font: 500 16px/1.2 var(--f-text);
+}
+.acc-s {
+  color: var(--muted);
+  font: 400 13px/1.2 var(--f-text);
+  text-align: right;
+}
+.acc summary > .icon {
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+.acc details[open] > summary > .icon {
+  transform: rotate(90deg);
+}
+.acc-body {
+  padding: 0 0 12px;
+}
+.acc .list {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* Reihe von Chips (Schnellabfragen): scrollt am Handy seitlich bis an den Rand */
+.chips {
+  display: flex;
+  gap: 6px;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 0 var(--gutter) 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+/* Chips, die umbrechen (Filter im Sheet) */
+.chip-set {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.f-grp + .f-grp {
+  margin-top: 18px;
+}
+.f-grp h4,
+.f-label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font: 600 13.5px/1.2 var(--f-text);
+}
+
+/* Suchfeld mit Filterknopf daneben */
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 4px 0 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 var(--bw-s) var(--line-2);
+}
+.search:focus-within {
+  box-shadow: inset 0 0 0 var(--bw) var(--ink);
+}
+.search > .icon {
+  color: var(--muted);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 16px/1 var(--f-text);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+.search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.search-clear {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+/* Filterknopf: Tinte; Zahl aktiver Filter als Kreis (Info, nicht Amber) */
+.fbtn {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--bg);
+  cursor: pointer;
+}
+.fbtn-n {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  color: var(--ink);
+  font: 700 12.5px/20px var(--f-display);
+  text-align: center;
+}
+
+/* Fortschritt in Stücken (z. B. „3 von 8“ beim Prüfen): erledigt Tinte, jetzt mittel, offen hell */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
+  gap: 4px;
+}
+.steps i {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line-2);
+}
+.steps i.done {
+  background: var(--ink);
+}
+.steps i.now {
+  background: var(--muted);
+}
+
+/* Knopf „‹ Zurück“ mit Text (Prüfen: zur zuletzt zurückgelegten Frage) */
+.appbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 0 8px 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 16px/1 var(--f-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.icon-btn {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.icon-btn:hover,
+.icon-btn:active {
+  background: var(--press);
+}
+
+/* Angaben als Liste: Bezeichnung links (leise), Wert rechts */
+.info-list {
+  margin: 0;
+}
+.info-list > div {
+  display: grid;
+  grid-template-columns: minmax(88px, 104px) minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.info-list > div + div {
+  border-top: 1px solid var(--line);
+}
+.info-list dt {
+  color: var(--muted);
+}
+.info-list dd {
+  margin: 0;
+}
+.info-list .num {
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Absatz in einem Sheet */
+.sheet-p,
+.sh-p {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.sh-p b,
+.sh-p strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---- Sheet (Sheet in ui.tsx): am Handy von unten, am Desktop als Dialog oder Seitenleiste --------- */
+
+/* natives <dialog> mit showModal(): Fokus bleibt drin, Esc schließt, Seite dahinter ist inert und
+   scrollt nicht (html.sh-open). Liegt per Portal in <body>, erbt also nie die Rollen eines Helden. */
+.sh {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: min(88dvh, calc(100dvh - 24px - env(safe-area-inset-top)));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 26px 26px 0 0;
+  background: var(--card);
+  color: var(--ink);
+  overflow: hidden;
+}
+.sh[open] {
+  display: flex;
+  flex-direction: column;
+  animation: sh-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sh::backdrop {
+  background: var(--scrim);
+  animation: sh-fade 0.25s;
+}
+@keyframes sh-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sh-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sh-grab {
+  flex: none;
+  width: 38px;
+  height: 5px;
+  margin: 8px auto 4px;
+  border-radius: 3px;
+  background: var(--line-2);
+}
+.sh-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 10px 8px 20px;
+}
+.sh-title {
+  margin: 0;
+  font: 700 24px/1.05 var(--f-display);
+}
+.sh-done {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink);
+  font: 600 15px/1 var(--f-text);
+  cursor: pointer;
+}
+.sh-done:hover {
+  background: var(--press);
+}
+.sh-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 20px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 15px;
+}
+.sh-foot {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.sh-body:has(+ .sh-foot) {
+  padding-bottom: 16px;
+}
+.sh-foot .btn {
+  min-height: 52px;
+  border-radius: 16px;
+}
+.sh-foot .btn-primary {
+  flex: 1;
+}
+html.sh-open,
+html.sh-open body {
+  overflow: hidden;
+}
+@media (min-width: 761px) {
+  .sh {
+    inset: 0;
+    width: min(560px, calc(100vw - 48px));
+    height: fit-content;
+    max-height: min(760px, calc(100dvh - 64px));
+    margin: auto;
+    border-radius: var(--r-xl);
+  }
+  .sh[open] {
+    animation: sh-pop 0.2s ease-out;
+  }
+  .sh-grab {
+    display: none;
+  }
+  .sh-head {
+    padding-top: 16px;
+  }
+  .sh-body {
+    padding-bottom: 20px;
+  }
+  .sh-foot {
+    padding-bottom: 14px;
+  }
+  /* Seitenleiste rechts (z. B. Filter am Desktop) */
+  .sh-side {
+    inset: 0 0 0 auto;
+    width: min(420px, 100vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: var(--r-xl) 0 0 var(--r-xl);
+  }
+  .sh-side[open] {
+    animation: sh-left 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes sh-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes sh-left {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* ---- Auswertung ---------------------------------------------------------------------------- */
+@media (min-width: 1100px) {
+:root {
+    --tile-h: 128px;
+  }
+}
+
+/* ---- Bon-Listen ---------------------------------------------------------------------------- */
+
+.bon-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Tabelle; am Handy werden Zeilen zu Blöcken (Name + Betrag, darunter der Rest) */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-md);
+}
+/* Kopf: leise, ohne Versalien, feine Linie darunter */
+.data-table th {
+  height: 48px;
+  padding: 0 var(--s-2);
+  border-bottom: 1px solid var(--line-2);
+  color: var(--muted);
+  text-align: left;
+  vertical-align: middle;
+  font: 600 12.5px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+/* Zeilen mit feiner Linie dazwischen; unter der letzten keine (sonst steht sie am Rand der Karte). Kein Hover:
+   Zeilen sind nicht anklickbar (die Positionen-Tabelle zeigt den Link selbst an, `.pos-row`). */
+.data-table td {
+  padding: 10px var(--s-2);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 0;
+}
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: 0;
+}
+.data-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.data-table td.dt-amount {
+  font-size: var(--fs-lg);
+  font-weight: var(--w-bold);
+  letter-spacing: var(--ls-num);
+  text-align: right;
+  white-space: nowrap;
+}
+.data-table td.dt-main {
+  font-weight: var(--w-bold);
+}
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.sort-box {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.sort-box-active {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+@media (max-width: 699px) {
+.data-table,
+  .data-table tbody,
+  .data-table tfoot {
+    display: block;
+  }
+.data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+.data-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px var(--s-2);
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+  }
+.data-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+.data-table tr::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+    height: 0;
+  }
+.data-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+    order: 3;
+    font-size: var(--fs-sm);
+    color: var(--ink-2);
+  }
+.data-table td.dt-main {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: var(--fs-md);
+    color: var(--ink);
+  }
+.data-table td.dt-amount {
+    order: 2;
+    margin-left: auto;
+    font-size: var(--fs-lg);
+    color: var(--ink);
+  }
+}
+
+/* ---- Bon-Detail ------------------------------------------------------------------------------ */
+/* Fotos */
+.photo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.photo figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+/* ---- Bon-Prüfungen: Datum, Duplikat, Fremdwährung (receipt-checks.tsx) ----------------------- */
+.issue-form .field {
+  flex: 1 1 160px;
+  max-width: 240px;
+}
+
+/* ---- Prüfen --------------------------------------------------------------------------------- */
+.snippet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.snippet-meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap);
+  margin: -10px 0;
+  color: var(--ink);
+  font-weight: var(--w-bold);
+}
+.choice-tag {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--ls-label);
+}
+
+/* ---- Anmeldung ------------------------------------------------------------------------------ */
+
+.login {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(var(--s-6) + env(safe-area-inset-top)) var(--gutter) calc(var(--s-6) + env(safe-area-inset-bottom));
+}
+.login-form {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.login-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-bottom: var(--s-2);
+}
+.login-title {
+  margin: 0;
+  font: 700 clamp(44px, 15vw, 64px)/0.95 var(--f-display);
+  letter-spacing: -0.005em;
+  hyphens: manual;
+}
+.login .app-foot {
+  width: 100%;
+  max-width: 400px;
+  margin: var(--s-8) auto 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* ---- Einstellungen (pages/Einstellungen.tsx) ------------------------------------------------ */
+
+.st-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.st-theme {
+  width: 100%;
+  max-width: 420px;
+}
+.st-note {
+  margin: 0;
+  color: var(--muted);
+  font: 400 13.5px/1.4 var(--f-text);
+}
+.st-account {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.st-account p {
+  min-width: 0;
+  margin: 0;
+  font: 400 15px/1.4 var(--f-text);
+  overflow-wrap: anywhere;
+}
+.st-account b {
+  font-weight: 600;
+}
+
+/* ---- Positionen-Seite und Detailseite (Phase 5) --------------------------------------------- */
+
+/* Überschriften, die beim Seitenwechsel den Fokus bekommen: ohne sichtbaren Rahmen */
+h1[tabindex='-1']:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* nur am Handy ausblenden bzw. nur am Handy zeigen (Tabellen werden dort zu Zeilen) */
+@media (max-width: 699px) {
+.hide-narrow {
+    display: none !important;
+  }
+}
+@media (min-width: 700px) {
+.only-narrow {
+    display: none;
+  }
+}
+
+.pos-raw {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: var(--w-regular);
+  color: var(--ink-2);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.section-head .pos-raw {
+  margin: 0;
+}
+
+/* ---- Ausgeschlossen (PLAN.md Abschnitt 14) --------------------------------------------------------- */
+
+/* Bon-Liste: Betrag fürs Haushaltsbuch mit Hinweis */
+.bon-row-excluded-note {
+  white-space: nowrap;
+}
+
+/* ---- Gesundheit (PLAN.md Abschnitt 15): Grautöne ohne Farbe ---------------------------------------------
+   Bevorzugt = Tinte, Nicht bevorzugt = mittleres Grau (--hl-not, durchgehend, ohne Rahmen), Ignoriert = leerer
+   Rahmen, noch nicht eingestuft = Schraffur (nur als Feld, nie im Balken). Felder stehen immer neben Text. */
+.hl-preferred {
+  background: var(--ink);
+}
+.hl-not {
+  background: var(--hl-not);
+}
+.hl-ignored {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--bw-s) var(--ink-2);
+}
+.hl-open {
+  background: repeating-linear-gradient(-45deg, var(--ink-2) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 var(--bw-s) var(--ink-2);
+}
+.hl-swatch {
+  flex: none;
+  display: inline-block;
+  border-radius: 3px;
+}
+.hl-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 12px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+
+/* Einstufung an einer Zeile ändern: Rahmen-Chip mit Muster, darüber ein unsichtbares <select> */
+.hl-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--tap);
+}
+.hl-pick-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 8px 0 10px;
+  border: var(--bw-s) solid var(--line-control);
+  border-radius: var(--r-pill);
+  font: 600 12.5px/1.2 var(--f-text);
+}
+.hl-pick-open .hl-pick-face {
+  border-style: dashed;
+}
+.hl-pick-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-pick-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px; /* kein Zoom in iOS Safari */
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.hl-pick-select option {
+  background: var(--g-bg);
+  color: var(--g-ink);
+}
+.hl-pick:hover .hl-pick-face {
+  background: var(--hover);
+}
+.hl-pick:has(.hl-pick-select:focus-visible) .hl-pick-face {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.hl-pick:has(.hl-pick-select:disabled) .hl-pick-face {
+  opacity: 0.6;
+}
+
+/* Nachtragen für vorhandene Bons */
+.hl-fill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.hl-fill .btn {
+  white-space: normal;
+  text-align: left;
+}
+/* Nachtragen als Auftrag: Fortschritt, Zusammenfassung, eine Zeile je Bon (wartet, läuft, fertig, Fehler) */
+.hl-fill-job {
+  align-self: stretch;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.hl-fill-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+.hl-fill-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--fs-lg);
+  font-weight: var(--w-bold);
+}
+/* Zahl in Barlow wie „3 von 8“ in der Warteschlange (`.qf-count`) */
+.hl-fill-num {
+  font: 700 44px/0.9 var(--f-display);
+  letter-spacing: -0.012em;
+}
+.hl-fill-cost {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--muted);
+  font: 600 13.5px/1.2 var(--f-text);
+}
+.hl-fill-cost b {
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: var(--ls-num);
+}
+/* Balken: durchgehend, rund, wie „Gesundheit nachtragen“ in der Warteschlange (`.qf-bar`) */
+.hl-fill-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-2);
+}
+.hl-fill-bar > div {
+  height: 100%;
+  background: var(--ink);
+  transition: width 0.4s ease;
+}
+.hl-fill-sub {
+  margin-top: calc(-1 * var(--s-1));
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+/* Zusammenfassung am Ende: Fläche im Grundton in der Karte, wie andere Hinweise in Karten */
+.hl-fill-done {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.hl-fill-done-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+  padding-top: 3px;
+}
+.hl-fill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+.hl-fill-actions .link-button {
+  min-height: 0;
+  padding: 0;
+  font-size: var(--fs-sm);
+}
+.hl-fill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.hl-fill-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'mark name date'
+    'mark result result';
+  align-items: center;
+  gap: 2px var(--s-3);
+  min-height: var(--tap);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hl-fill-row > .mark {
+  grid-area: mark;
+}
+.hl-fill-name {
+  grid-area: name;
+  font-weight: var(--w-bold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-fill-date {
+  grid-area: date;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.hl-fill-result {
+  grid-area: result;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.hl-fill-row.is-waiting .hl-fill-name {
+  font-weight: var(--w-medium);
+  color: var(--ink-2);
+}
+.hl-fill-row.is-running .hl-fill-result,
+.hl-fill-row.is-failed .hl-fill-result {
+  color: var(--ink);
+  font-weight: var(--w-bold);
+}
+/* Breit genug: alles in einer Zeile, Ergebnis rechtsbündig vor dem Datum */
+@container (min-width: 560px) {
+.hl-fill-row {
+    grid-template-columns: 26px minmax(0, 1fr) auto 11ch;
+    grid-template-areas: 'mark name result date';
+    gap: var(--s-3);
+  }
+.hl-fill-result {
+    text-align: right;
+  }
+.hl-fill-date {
+    text-align: right;
+  }
+}
+
+/* ---- Seite „Gesundheit“ (Vorlage: Vorschau Gesundheit, zweistufig) ----------------------------------- */
+.hl-bar {
+  display: flex;
+  gap: 2px;
+  height: 34px;
+}
+.hl-bar > span {
+  flex: 1 1 0;
+  min-width: 3px;
+}
+.hl-bar-sm {
+  height: 14px;
+}
+/* Positions-Detail: Gesundheit als drei große Knöpfe; gewählt = in Tinte gefüllt (Bevorzugt und Ignoriert
+   kehren sich um, das Grau von „Nicht bevorzugt“ steht auf beiden Flächen) */
+.hl-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.hl-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: var(--bw) solid var(--line-control);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  font: 600 15px/1.2 var(--f-text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hl-choice:hover {
+  background: var(--hover);
+}
+.hl-choice:active {
+  background: var(--press);
+}
+.hl-choice .icon,
+.hl-choice .choice-tag {
+  margin-left: auto;
+}
+.hl-choice[aria-pressed='true'] {
+  --bg: var(--g-ink);
+  --ink: var(--g-bg);
+  --ink-2: var(--g-inv-2);
+  background: var(--bg);
+  color: var(--ink);
+}
+@media (max-width: 480px) {
+.hl-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Unsicher: Vorschläge des Modells (PLAN.md Abschnitt 15) ---------------------------------------------
+   Gestrichelt mit „?“ heißt überall „unsicher“. Kennzeichen sind kleine Zeichen (Tinte), der Knopf zum
+   Übernehmen ist bedienbar (Bedienfarbe). Der Vorschlag steht immer als Text dabei. */
+.unsure-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 7px 2px 5px;
+  border: var(--bw-s) dashed var(--ink);
+  border-radius: 6px;
+  font: 600 12px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+.unsure-tag-md {
+  padding: 5px 10px 5px 8px;
+  border-radius: var(--r-pill);
+  font-size: 13.5px;
+}
+.unsure-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unsure-sub {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.hl-uncertain {
+  box-sizing: border-box;
+  border: var(--bw-s) dashed var(--ink);
+  background: transparent;
+}
+
+.suggest {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 4px 4px 4px 12px;
+  border: var(--bw) dashed var(--line-control);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/1.25 var(--f-text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.suggest:hover {
+  background: var(--hover);
+}
+.suggest:active {
+  background: var(--press);
+}
+.suggest:disabled {
+  border-color: var(--off-line);
+  color: var(--off);
+  cursor: default;
+}
+.suggest-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.suggest-label {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.suggest-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.suggest-conf {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.suggest-take {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.suggest:disabled .suggest-take {
+  background: var(--off);
+}
+
+/* ---- Fotobetrachter (photo-viewer.tsx, PLAN.md Abschnitt 17) ------------------------------------ */
+
+/* Fotos, die den Betrachter öffnen, sind Knöpfe: Knopf-Vorgaben des Browsers zurücksetzen. */
+button.photo-frame,
+button.pd-photo-frame,
+button.photo-entry-thumb,
+button.rv-receipt-photo {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Seite dahinter scrollt nicht mit */
+html.pv-open,
+html.pv-open body {
+  overflow: hidden;
+}
+
+/* In beiden Modi dunkel, das Foto steht im Mittelpunkt. Die Rollen nehmen die Werte des
+   Dunkelmodus (siehe Tokens oben), der Grund ist Schwarz. */
+.pv {
+  color-scheme: dark;
+  --bg: #000000;
+  --surf: #1e1e1e;
+  --line: #2e2e2e;
+  --ink: #f2f2f2;
+  --ink-2: #cfcfcf;
+  --muted: #a3a3a3;
+  --hover: #222222;
+  --ink-hover: #d6d6d6;
+  --line-box: #404040;
+  --line-rule: #5e5e5e;
+  --line-control: #f2f2f2;
+  --line-quiet: #5e5e5e;
+  --press: #2e2e2e;
+  --ink-press: #b8b8b8;
+  --off: #5e5e5e;
+  --off-line: #404040;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border: 0;
+  /* Beim Wischen nach unten (Schließen) wird der Grund durchsichtig (--pv-fade) und die Leisten
+     verschwinden schneller (--pv-bars), damit sie nicht über der Seite dahinter stehen. */
+  --pv-bars: clamp(0, (var(--pv-fade, 1) - 0.75) * 4, 1);
+  background: rgb(0 0 0 / var(--pv-fade, 1));
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pv[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head close'
+    'stage stage'
+    'tools tools';
+}
+.pv:focus {
+  outline: none;
+}
+.pv::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.pv-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--gutter);
+  opacity: var(--pv-bars, 1);
+}
+.pv-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+  font: 600 15px/1.2 var(--f-text);
+  white-space: nowrap;
+}
+.pv-count {
+  flex: none;
+}
+.pv-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-weight: 400;
+}
+.pv-hint {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 12.5px/1.3 var(--f-text);
+  color: var(--muted);
+}
+
+.pv-close {
+  grid-area: close;
+  align-self: center;
+  margin-right: var(--gutter);
+  opacity: var(--pv-bars, 1);
+}
+
+/* Handy: Knöpfe unten in Daumennähe – Zurück links, Zoom in der Mitte, Weiter rechts. Alle Knöpfe sind
+   Zweitknöpfe (.btn: Umriss in Tinte, rund). */
+.pv-tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--gutter) var(--s-3);
+  opacity: var(--pv-bars, 1);
+}
+.pv-zoombox {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-inline: auto;
+}
+/* Zurück und Weiter stehen am Handy einzeln außen; ab 700 px sind sie ein Paar (unten) */
+.pv-nav {
+  display: contents;
+}
+.pv-prev {
+  order: -1;
+}
+/* Gruppe: eine Pille mit dem Umriss eines Zweitknopfs, die Knöpfe darin rund und ohne eigenen Rand.
+   Sie reichen über den Rand der Gruppe (volle 44 px zum Tippen); ihre Fläche beim Drücken bleibt innen. */
+.pv-zoomgroup {
+  display: flex;
+  align-items: center;
+  border: var(--bw) solid var(--line-control);
+  border-radius: var(--r-pill);
+}
+.pv-zoomgroup .btn,
+.pv-zoomgroup .btn:disabled {
+  margin: calc(-1 * var(--bw));
+  border-color: transparent;
+  background-clip: padding-box;
+}
+/* Fokusring innen, damit er den Umriss der Gruppe nicht schneidet */
+.pv-zoomgroup .btn:focus-visible {
+  outline-offset: -7px;
+  box-shadow: none;
+}
+.pv-zoom {
+  min-width: 6.5ch;
+  text-align: center;
+  font: 500 15px/1 var(--f-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pv-stage {
+  grid-area: stage;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: zoom-in;
+}
+.pv-stage.is-zoomed {
+  cursor: crosshair;
+}
+.pv-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  animation: pv-in 160ms ease-out;
+}
+@keyframes pv-in {
+  from {
+    opacity: 0;
+  }
+}
+.pv-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  padding: var(--gutter);
+  text-align: center;
+  color: var(--ink-2);
+}
+
+/* Breit: eine schmale Leiste oben – Titel links, Zoom, Blättern und Schließen rechts */
+@media (min-width: 700px) {
+.pv[open] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'head tools close'
+      'stage stage stage';
+  }
+.pv-tools {
+    gap: var(--s-4);
+    padding: var(--s-2) var(--s-4) var(--s-2) 0;
+  }
+.pv-zoombox {
+    margin: 0;
+  }
+/* Zurück und Weiter als ein Paar: eine Pille wie die Zoom-Gruppe */
+.pv-nav {
+    display: flex;
+    align-items: center;
+    border: var(--bw) solid var(--line-control);
+    border-radius: var(--r-pill);
+  }
+.pv-nav .btn,
+.pv-nav .btn:disabled {
+    margin: calc(-1 * var(--bw));
+    border-color: transparent;
+    background-clip: padding-box;
+  }
+.pv-nav .btn:focus-visible {
+    outline-offset: -7px;
+    box-shadow: none;
+  }
+}
+@media (min-width: 1100px) and (hover: hover) {
+.pv-hint {
+    display: block;
+  }
+}
+
+/* ---- Warteschlange: „Aus mehreren Fotos“ ---------------------------------------------------------- */
+.joins {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

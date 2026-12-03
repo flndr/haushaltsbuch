@@ -1,0 +1,596 @@
+/* Landingpage Haushaltsbuch – Grundlagen: Schriften, Tokens, Grundelemente, Kopfleiste, Knöpfe.
+   Tokens wie in der App (web/src/styles/base.css, docs/DESIGN.md). Hell: heller Grund mit dunklem Helden und
+   dunklem Band (wie in der Vorschau). Dunkel (:root[data-theme='dark']): die Werte der App im Dunkelmodus; Held und
+   Band werden dort wie der Held der App zu einer helleren, warmgrauen Fläche mit feinem Rand.
+   Welches Design gilt, setzt index.html vor dem ersten Zeichnen (src/theme.ts: System, übersteuert vom Schalter).
+   Aufbau: unter 760 px wie die Handy-Vorschau, ab 760 px wie die Desktop-Vorschau (fließend bis 1376 px). */
+
+/* ---- Schriften (selbst gehostet, public/fonts, je Familie mit OFL-Lizenz) ---- */
+
+@font-face { font-family: 'Geist Sans'; src: url('/fonts/GeistSans-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Geist Sans'; src: url('/fonts/GeistSans-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Geist Sans'; src: url('/fonts/GeistSans-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Geist Sans'; src: url('/fonts/GeistSans-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Helix Mono'; src: url('/fonts/HelixMono-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Helix Mono'; src: url('/fonts/HelixMono-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Helix Mono'; src: url('/fonts/HelixMono-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* ---- Tokens ---- */
+
+:root {
+  color-scheme: light;
+
+  --f-display: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif; /* Überschriften, große Zahlen */
+  --f-text: 'Geist Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; /* Text, Knöpfe */
+  --f-num: 'Helix Mono', ui-monospace, SFMono-Regular, Menlo, monospace; /* Dachzeilen, Technik, Code */
+
+  /* Hell (wie die App) */
+  --bg: #f1f1ee;
+  --card: #ffffff;
+  --card-2: #e7e7e3;
+  --ink: #111111;
+  --ink-2: #474747;
+  --muted: #737373; /* leise Zeichen, mindestens 3:1 */
+  --line-2: #cfcfca;
+  --press: #e9e9e5;
+  --on-ink: #ffffff; /* Schrift auf Tinte (gewählte Sprache, Knopf im Schalter) */
+
+  /* Held */
+  --hero: #111111;
+  --hero-ink: #ffffff;
+  --hero-ink-2: #b3b3b3;
+  --hero-btn: #ffffff;
+  --hero-btn-ink: #111111;
+
+  /* Signal: nur „braucht dich“, immer mit „!“ und Text */
+  --sig: #ffc21a;
+  --sig-ink: #1a1300;
+
+  /* Band „Design“: dunkel wie die App im Dunkelmodus */
+  --d-bg: #0e0e0e;
+  --d-card: #1b1b1b;
+  --d-card-2: #2a2a2a;
+  --d-ink: #f2f2f2;
+  --d-ink-2: #c4c4c4;
+  --d-line-2: #3b3b3b;
+
+  /* Gerätrahmen */
+  --bezel: #111111;
+  --bezel-on-dark: #2c2c2a;
+  --laptop-base: #3e3e3b;
+  --screen-light: #f1f1ee;
+  --screen-dark: #0e0e0e;
+}
+
+/* Dunkel: Werte der App im Dunkelmodus (web/src/styles/base.css). Held und Band liegen auf dem warmen Grau des
+   Helden der App (#282826) mit feinem Rand; das Band hat darin eine etwas hellere Bühne. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0e0e0e;
+  --card: #1b1b1b;
+  --card-2: #2a2a2a;
+  --ink: #f2f2f2;
+  --ink-2: #c4c4c4;
+  --muted: #8c8c8c;
+  --line-2: #3b3b3b;
+  --press: #252525;
+  --on-ink: #111111;
+
+  --hero: #282826;
+  --hero-ink: #f2f2f2;
+  --hero-ink-2: #a9a9a4;
+  --hero-btn: #f2f2f2;
+  --hero-btn-ink: #111111;
+  --hero-edge: rgb(255 255 255 / 0.18); /* Rand von Held und Band */
+
+  --d-bg: #282826;
+  --d-card: #333331;
+  --d-card-2: #3d3d3a;
+  --d-line-2: #4a4a47;
+
+  --bezel: var(--bezel-on-dark);
+}
+
+/* Dunkle Flächen: Kinder benutzen weiter --ink, --ink-2 … und bekommen die Werte der Fläche. */
+.on-dark {
+  --bezel: var(--bezel-on-dark);
+  --on-ink: #111111;
+}
+
+/* ---- Grundelemente ---- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, p, ul, figure {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+img,
+svg {
+  display: block;
+}
+
+.icon {
+  flex: none;
+}
+
+strong {
+  font-weight: 600;
+}
+
+code {
+  font-family: var(--f-num);
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.page {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-text);
+  font-size: 16px;
+  overflow-x: clip;
+}
+
+.container {
+  padding: 0 20px;
+}
+
+@media (min-width: 760px) {
+  .container {
+    max-width: 1376px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+}
+
+/* ---- Kopfleiste ---- */
+
+.topbar {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.brand-slash {
+  color: var(--ink-2);
+  font-size: 18px;
+}
+
+.topbar-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Umschalter DE / EN: zwei runde Knöpfe (44 × 44) auf einer Pille, die gewählte Sprache in Tinte. */
+.lang-switch {
+  flex: none;
+  display: inline-flex;
+  border-radius: 999px;
+  background: var(--card-2);
+}
+
+.lang-switch button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--f-num);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.lang-switch button:hover {
+  color: var(--ink);
+  background: var(--line-2);
+}
+
+.lang-switch button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+/* ---- Schalter Hell / Dunkel (ThemeSwitch in TopBar.tsx) ----
+   Tippfläche 60 × 44 mit einer Pille 60 × 36 wie DE / EN (Grau, gewählt in Tinte). Der Knopf in Tinte gleitet von links
+   (hell) nach rechts (dunkel), darin wird die Sonne zum Mond: Strahlen drehen sich weg, die Scheibe wächst, ein Kreis
+   der Maske schiebt sich als „Biss“ hinein. Die blassen Zeichen in der Pille zeigen die andere Seite (--muted,
+   mindestens 3:1). Bei reduzierter Bewegung springt alles ohne Übergang. */
+
+.theme-switch {
+  --track-w: 60px;
+  --track-h: 36px;
+  --knob: 28px;
+  --inset: 4px;
+  --travel: calc(var(--track-w) - var(--knob) - 2 * var(--inset));
+  --ease: cubic-bezier(0.3, 0.7, 0.3, 1);
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* Beim Umschalten blendet die Seite über (App.tsx); der Schalter zeigt dabei seine eigene Bewegung. */
+  view-transition-name: theme-switch;
+}
+
+/* Fokusring um die Pille statt um die (unsichtbare) Tippfläche */
+.theme-switch:focus-visible {
+  outline: none;
+}
+
+.theme-switch:focus-visible .theme-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.theme-track {
+  position: relative;
+  display: block;
+  width: var(--track-w);
+  height: var(--track-h);
+  border-radius: 999px;
+  background: var(--card-2);
+  transition: background-color 0.35s var(--ease);
+}
+
+.theme-hint {
+  position: absolute;
+  top: 50%;
+  margin-top: -7px;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+
+.theme-hint--sun {
+  left: calc(var(--inset) + var(--knob) / 2 - 8px);
+}
+
+.theme-hint--moon {
+  right: calc(var(--inset) + var(--knob) / 2 - 8px);
+}
+
+.theme-knob {
+  position: absolute;
+  top: var(--inset);
+  left: var(--inset);
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.4s var(--ease), background-color 0.35s var(--ease), color 0.35s var(--ease);
+}
+
+.theme-switch[aria-pressed='true'] .theme-knob {
+  transform: translateX(var(--travel));
+}
+
+/* Beim Zeigen mit der Maus werden die Zeichen dunkler und der Knopf lehnt sich zur anderen Seite (nicht am
+   Touchscreen, wo :hover nach dem Tippen stehen bliebe). */
+@media (hover: hover) {
+  .theme-switch:hover .theme-hint {
+    color: var(--ink-2);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .theme-switch:hover .theme-knob {
+    transform: translateX(3px);
+  }
+  .theme-switch[aria-pressed='true']:hover .theme-knob {
+    transform: translateX(calc(var(--travel) - 3px));
+  }
+}
+
+.sun-moon-core,
+.sun-moon-rays,
+.sun-moon-bite {
+  transform-origin: 12px 12px;
+  transition: transform 0.4s var(--ease), opacity 0.25s;
+}
+
+/* Hell: Sonne, der Biss liegt außerhalb oben rechts. */
+.sun-moon-bite {
+  transform: translate(9px, -9px);
+}
+
+/* Dunkel: Mond. Erst gehen die Strahlen, dann wächst die Scheibe und der Biss schiebt sich hinein. */
+.theme-switch[aria-pressed='true'] .sun-moon-rays {
+  transform: rotate(-45deg) scale(0.5);
+  opacity: 0;
+}
+
+.theme-switch[aria-pressed='true'] .sun-moon-core {
+  transform: scale(1.6);
+  transition-delay: 0.05s;
+}
+
+.theme-switch[aria-pressed='true'] .sun-moon-bite {
+  transform: none;
+  transition-delay: 0.1s;
+}
+
+/* Zurück zur Sonne: erst geht der Biss, dann kommen die Strahlen. */
+.theme-switch[aria-pressed='false'] .sun-moon-rays {
+  transition-delay: 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-track,
+  .theme-hint,
+  .theme-knob,
+  .sun-moon-core,
+  .sun-moon-rays,
+  .sun-moon-bite {
+    transition: none !important;
+  }
+}
+
+/* Überblenden der Seite beim Umschalten (View Transitions): ruhig, 0,3 s; der Schalter bleibt live. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+  animation-timing-function: ease;
+}
+
+::view-transition-group(theme-switch) {
+  animation: none;
+}
+
+::view-transition-old(theme-switch) {
+  display: none;
+}
+
+::view-transition-new(theme-switch) {
+  animation: none;
+}
+
+.nav-link {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--f-text);
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-link:hover {
+  background: var(--press);
+  color: var(--ink);
+}
+
+.brand-name {
+  min-width: 0;
+  padding: 0 12px 0 0;
+}
+
+/* Reicht der Platz für einen langen Namen nicht, endet er mit „…“, statt in die Sprungmarken zu laufen. */
+.brand-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-slash,
+.brand-mark {
+  flex: none;
+}
+
+.pill-nav {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--f-text);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pill-nav:hover {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.only-wide,
+.brand-name,
+.brand-slash {
+  display: none;
+}
+
+/* Marke, „Features“, DE / EN und der Schalter Hell / Dunkel brauchen zusammen 460 px (deutsch „Funktionen“), am
+   Handy mit 390 px bleiben 350: Unter 520 px entfällt „Features“. Derselbe Sprung steht direkt darunter im Helden
+   („See the features“). Ohne „Features“ brauchen Marke, DE / EN und Schalter 334 px (bei 390 px stehen Marke und DE / EN
+   32 px auseinander): Unter 375 px rücken sie enger zusammen und die Marke wird etwas kleiner, unter 350 px entfällt
+   das Bon-Zeichen vor „Haushaltsbuch“ (bei 320 px noch 14 px Abstand). */
+@media (max-width: 519px) {
+  .topnav {
+    display: none; /* nur noch leer, belegte sonst einen Abstand */
+  }
+}
+
+@media (max-width: 374px) {
+  .topbar {
+    gap: 10px;
+  }
+  .brand-mark {
+    gap: 6px;
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 349px) {
+  .brand-mark .icon {
+    display: none;
+  }
+  .topbar-end {
+    gap: 4px;
+  }
+}
+
+@media (min-width: 760px) {
+  .topbar {
+    height: 76px;
+  }
+  .brand-mark {
+    font-size: 24px;
+  }
+  .only-wide,
+  .brand-name,
+  .brand-slash {
+    display: inline-flex;
+  }
+  .only-narrow {
+    display: none;
+  }
+  .pill-nav {
+    padding: 0 18px;
+  }
+  .topnav-source {
+    margin-left: 12px;
+  }
+}
+
+/* Zwischen 760 und 1079 px fehlt der Platz für alle Sprungmarken: „Under the hood“ und „Privacy“ entfallen, unter
+   900 px auch „Features“ (sonst bliebe neben DE / EN und dem Schalter kaum Platz für den Namen; der Held hat denselben
+   Sprung). */
+@media (min-width: 760px) and (max-width: 1079px) {
+  .nav-extra {
+    display: none;
+  }
+}
+
+@media (min-width: 760px) and (max-width: 899px) {
+  .nav-features {
+    display: none;
+  }
+}
+
+/* ---- Große Knöpfe im Helden ---- */
+
+.pill {
+  min-height: 52px;
+  padding: 0 24px;
+  border-radius: 999px;
+  border: 2px solid;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--f-text);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.pill--hero-primary {
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
+  border-color: var(--hero-btn);
+}
+
+.pill--hero-outline {
+  background: transparent;
+  color: var(--hero-ink);
+  border-color: rgb(255 255 255 / 0.55);
+}
+
+.pill--hero-primary:hover,
+.pill--hero-outline:hover {
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
+  border-color: var(--hero-btn);
+}

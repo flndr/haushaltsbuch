@@ -1,0 +1,2125 @@
+/* Bereich Bon (Richtung C, docs/DESIGN.md Abschnitt „Bereich Bon“): Bon-Liste (pages/Receipts.tsx, `bl-*`),
+   Bon (pages/Receipt.tsx, `bn-*`), Detail einer Position (pages/PositionDetail.tsx, `pd-*`), Hinweise am Bon
+   (receipt-checks.tsx, `.issue*`, auch in „Prüfen“), die ältere Bon-Zeile (`.bon-row*`, Übersicht und
+   Warteschlange) und die Bausteine für lange Bons aus mehreren Fotos (parts-ui.tsx: Zeilenleiste,
+   Nahtstelle, Gegenüberstellung, „Woran die App das erkennt“, „Danach“, Sheet „Mit anderem Bon
+   zusammensetzen“; auch in der Prüfkarte „Gehören diese Fotos zu einem Bon?“). Nur Tokens und Bausteine aus
+   base.css; bunt sind nur Kategorien, Amber nur mit „!“ und Text. */
+
+/* ---- Gemeinsam: ältere Bon-Zeile (Übersicht „Letzte Bons“, Warteschlange), unverändert ------------- */
+.bon-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px var(--s-3);
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+.bon-row:hover {
+  background: var(--hover);
+  box-shadow: -8px 0 0 var(--hover), 8px 0 0 var(--hover);
+}
+.bon-row-name {
+  font-size: var(--fs-lg);
+  font-weight: var(--w-bold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bon-row-sum {
+  font-size: 20px;
+  font-weight: var(--w-bold);
+  line-height: 1;
+  letter-spacing: var(--ls-num);
+  text-align: right;
+  white-space: nowrap;
+}
+.bon-row-sub {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--s-3);
+}
+.bon-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s-2);
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.bon-row-meta .badge {
+  color: var(--ink);
+}
+.bon-row-sub > .badges {
+  margin-left: auto;
+}
+/* Bon zählt nicht mit: Summe leiser (die Bedeutung tragen die Abzeichen) */
+.bon-row-excluded .bon-row-sum {
+  color: var(--muted);
+}
+/* Bon in der Warteschlange, dessen Positionen gerade eingeordnet werden */
+.bon-row-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+/* „2 Fotos“ als kleines Zeichen (PhotosChip) */
+.photos-icon {
+  display: inline-block;
+  width: 9px;
+  height: 13px;
+  margin-right: 3px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  box-shadow:
+    2px 2px 0 -0.5px var(--card-2),
+    3px 3px 0 0 currentColor;
+}
+
+/* „zählt nicht“ (doppelt, Fremdwährung): leerer Rahmen wie „Ignoriert“, nie Amber (NotCountedTag) */
+.bon-off {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 7px;
+  border: var(--bw-s) solid var(--ink-2);
+  border-radius: 6px;
+  color: var(--ink-2);
+  font: 600 12px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+.bon-off-md {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  font-size: 13.5px;
+}
+
+/* Breites Sheet (Nahtstelle, „Mit anderem Bon zusammensetzen“): am Desktop 980 px statt 560 px.
+   Gehört als Variante von `Sheet` nach base.css (`wide`). */
+@media (min-width: 761px) {
+  .sh.bon-sh-wide {
+    width: min(980px, calc(100vw - 48px));
+  }
+}
+
+/* ---- Bon-Liste (bl-*) ---------------------------------------------------------------------------- */
+.bl-grid,
+.bl-side,
+.bl-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.bl-main > .bl-month:first-child {
+  margin-top: 6px;
+}
+.bl-month > .sec-h {
+  margin-bottom: 0;
+}
+.bl-day {
+  display: flex;
+  flex-direction: column;
+}
+.bl-day + .bl-day {
+  margin-top: 6px;
+}
+.bl-day > .group-h {
+  margin-top: 8px;
+}
+.bl-msum {
+  font: 500 14px/1 var(--f-num);
+  letter-spacing: -0.03em;
+}
+/* Marken unter Händler und Positionen: Amber nur mit „!“, „zählt nicht“ als Rahmen, ausgeschlossen schraffiert */
+.bl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.bl-active {
+  margin-top: -2px;
+}
+.bl-filter .f-label {
+  margin: 0;
+}
+.bl-more .list .r-amt {
+  color: var(--muted);
+}
+@media (min-width: 1000px) {
+  .bl {
+    max-width: calc(1200px + 2 * var(--gutter));
+  }
+  .bl-grid {
+    display: grid;
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+    gap: 0 32px;
+    align-items: start;
+  }
+  /* Held, Suche und Filter bleiben beim Blättern stehen (Seitenleiste) */
+  .bl-side {
+    position: sticky;
+    top: calc(var(--hd-h) + env(safe-area-inset-top, 0px) + 20px);
+  }
+  .bl-main > .bl-month:first-child {
+    margin-top: 0;
+  }
+  .bl-side .sec.bl-filter {
+    margin-top: 8px;
+  }
+}
+
+/* ---- Bon (bn-*) ------------------------------------------------------------------------------------ */
+.bn-grid,
+.bn-main,
+.bn-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Held: Händler und Datum links, Fotostapel rechts, darunter Betrag und „Summe stimmt“ */
+.bn-hero .hero-top {
+  display: block;
+  min-height: 0;
+  margin: 4px 0 16px;
+}
+.bn-hero-head,
+.pd-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.bn-hero-name,
+.pd-hero-name {
+  min-width: 0;
+}
+.bn-merchant,
+.pd-name {
+  margin: 0;
+  font: 700 25px/1.04 var(--f-display);
+  letter-spacing: 0.003em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.pd-name:focus {
+  outline: none;
+}
+.bn-when {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font: 400 14px/1.3 var(--f-text);
+}
+/* Fotostapel: zwei Vorschaubilder versetzt, Zahl der Fotos im Kreis (Tippen öffnet den Fotobetrachter).
+   Der Knopf hat die Rundung des vorderen Bilds, damit der Fokusring (:focus-visible in base.css, auf dem
+   Helden hell mit dunklem Spalt) ihm folgt statt als eckiger Rahmen um den Knopf zu stehen. */
+.bn-thumbs {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 82px;
+  margin: 2px 6px 6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  isolation: isolate;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.bn-thumb,
+.pd-thumb {
+  display: block;
+  width: 62px;
+  height: 82px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--hero-fill);
+  box-shadow: 0 0 0 1.5px var(--hero-line);
+}
+.bn-thumb + .bn-thumb {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  z-index: -1;
+  opacity: 0.55;
+}
+.bn-thumb img,
+.pd-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  transform: scale(1.7);
+  transform-origin: 50% 0;
+}
+.bn-thumb-n {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--hero-btn);
+  box-shadow: 0 0 0 2px var(--hero);
+  color: var(--hero-btn-ink);
+  font: 700 14px/24px var(--f-display);
+  text-align: center;
+}
+/* „Summe stimmt“: Fläche im Helden als Knopf (öffnet die Rechnung) */
+.bn-sumfill {
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bn-sumfill:active {
+  filter: brightness(1.15);
+}
+.bn-sumfill-t {
+  flex: 1;
+  min-width: 0;
+}
+.bn-sumfill > .icon {
+  color: var(--ink-2);
+}
+.bn-hero-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.bn-hero-notes .hero-sent {
+  margin: 0;
+}
+.bn-hero-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+/* Positionen: Zeilen als Knöpfe (öffnen das Sheet), Unterzeile mit Kategorie, Menge, Rabatt, Pfand, Marken */
+.bn-row .r-sub .badge,
+.bn-row .r-sub .unsure-tag,
+.bn-row .r-sub .sigtag,
+.bn-row .r-sub .cat-tag,
+.bn-row .r-sub .hl-tag {
+  margin: 1px 0;
+  vertical-align: middle;
+}
+.bn-row.is-excluded .r-name,
+.bn-row.is-excluded .r-amt {
+  color: var(--muted);
+}
+.bn-nodot {
+  width: 10px;
+}
+.bn-row.is-kind .r-name {
+  color: var(--ink-2);
+}
+.bn-sub-raw {
+  font: 400 12.5px/1.35 var(--f-num);
+  letter-spacing: -0.03em;
+}
+/* „Nicht bevorzugt“: Muster neben dem Namen, nie allein */
+.bn-hn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bn-list-empty {
+  padding: 14px 0;
+  color: var(--muted);
+}
+/* Trenner zwischen den Fotos eines langen Bons */
+.bn-seam {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0;
+  color: var(--ink-2);
+  font: 400 12.5px/1.4 var(--f-text);
+}
+.bn-seam b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.bn-seam .icon {
+  margin-top: 1px;
+  color: var(--muted);
+}
+.bn-pos .chips {
+  margin-top: 2px;
+}
+
+/* Details: Fotos als Vorschaubilder, Lesung je Foto, Knöpfe */
+.bn-acc-h {
+  margin: 4px 0 10px;
+  font: 700 18px/1.1 var(--f-display);
+}
+.bn-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+.bn-parts figure {
+  margin: 0;
+  min-width: 0;
+}
+.bn-parts figcaption {
+  margin-top: 5px;
+  color: var(--muted);
+  font: 400 12.5px/1.3 var(--f-text);
+}
+.bn-part {
+  display: block;
+  width: 100%;
+  height: 120px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--card-2);
+  cursor: zoom-in;
+}
+.bn-part img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  transform: scale(1.75);
+  transform-origin: 50% 0;
+}
+.bn-note {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font: 400 13px/1.45 var(--f-text);
+}
+.bn-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bn-acc-btn {
+  margin-top: 8px;
+}
+.facts-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.info-list .facts-code {
+  font-family: var(--f-num);
+  letter-spacing: -0.03em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Lesung je Foto: Modell, Nachlesen, Preisunterschiede */
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font: 400 13px/1.4 var(--f-text);
+}
+.reading-line {
+  margin: 0;
+}
+.reading-model {
+  color: var(--ink);
+  font-weight: 600;
+}
+.reading-diffs {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.reading-diffs li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.reading-raw {
+  color: var(--ink);
+  font: 500 12.5px/1.4 var(--f-num);
+  letter-spacing: -0.03em;
+}
+
+/* API-Kosten im Aufklapper */
+.api-cost {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.api-cost > .info-list,
+.api-cost-scroll {
+  align-self: stretch;
+}
+.api-cost-scroll {
+  overflow-x: auto;
+}
+.api-cost-note,
+.api-cost-none {
+  margin: 0;
+  color: var(--muted);
+  font: 400 13px/1.45 var(--f-text);
+}
+.api-cost-none {
+  color: var(--ink-2);
+}
+.api-cost-toggle[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+.api-cost-table th {
+  height: 40px;
+  white-space: normal;
+}
+.api-cost-table td {
+  font-family: var(--f-num);
+  font-size: 13px;
+  letter-spacing: -0.03em;
+}
+.api-cost-table td.dt-main {
+  font-family: var(--f-text);
+  letter-spacing: 0;
+}
+.api-cost-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s-2);
+  font-weight: 600;
+}
+.api-cost-model {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+@media (max-width: 699px) {
+  .api-cost-table td.num,
+  .api-cost-table td.api-cost-empty {
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+.api-cost-table .dt-amount {
+  font-size: 14px;
+}
+.api-cost-unknown {
+  color: var(--ink-2);
+  font-family: var(--f-text);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+/* Desktop: Held und Fotos links, Positionen rechts; die Fotos bleiben beim Blättern im Blick */
+.bn-shots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bn-shots figure {
+  margin: 0;
+}
+.bn-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--card-2);
+  cursor: zoom-in;
+}
+.bn-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bn-shot-tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(17, 17, 17, 0.72);
+  color: #ffffff;
+  font: 600 12.5px/1 var(--f-text);
+}
+@media (min-width: 761px) {
+  .bn {
+    max-width: calc(720px + 2 * var(--gutter));
+  }
+  .bn-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .bn {
+    max-width: calc(1200px + 2 * var(--gutter));
+  }
+  .bn-grid {
+    display: grid;
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+    gap: 0 32px;
+  }
+  .bn-side > .sec:first-child {
+    margin-top: 0;
+  }
+  .bn-shots {
+    position: sticky;
+    top: calc(var(--hd-h) + env(safe-area-inset-top, 0px) + 16px);
+    max-height: calc(100dvh - var(--hd-h) - env(safe-area-inset-top, 0px) - 32px);
+    overflow-y: auto;
+    margin-top: 6px;
+    border-radius: var(--r-lg);
+    scrollbar-width: thin;
+  }
+}
+
+/* Sheet „Mehr“: Einträge mit Zeichen, Titel und Unterzeile */
+.bn-menu {
+  margin: 0 -4px;
+  padding: 0;
+  list-style: none;
+}
+.bn-menu li + li {
+  border-top: 1px solid var(--line);
+}
+.bn-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 16px/1.2 var(--f-text);
+  text-align: left;
+  cursor: pointer;
+}
+.bn-menu-item:active {
+  background: var(--press);
+}
+.bn-menu-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.bn-menu-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--card-2);
+}
+.bn-menu-t {
+  flex: 1;
+  min-width: 0;
+}
+.bn-menu-t small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font: 400 13px/1.3 var(--f-text);
+}
+.bn-menu-item > .icon {
+  color: var(--muted);
+}
+
+/* Rückfrage in der Seite statt confirm() (Bon löschen, Zeile löschen) */
+.bn-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--bg);
+}
+.bn-confirm p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.bn-confirm .bn-confirm-q {
+  color: var(--ink);
+  font: 700 20px/1.2 var(--f-display);
+}
+.bn-confirm-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Sheet „Zu klären“: je Aufgabe eine Karte */
+.bn-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sh .issue {
+  background: var(--bg);
+}
+
+/* Sheet einer Zeile: Text wie gedruckt, Name, Preis, Kategorie, Gesundheit, merken, Ausschließen, Löschen */
+.bn-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.bn-printed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.bn-printed-cap {
+  color: var(--muted);
+  font: 600 12.5px/1 var(--f-text);
+}
+.bn-printed-raw {
+  font: 500 17px/1.3 var(--f-num);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.bn-printed-note {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.bn-printed-flags,
+.bn-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.bn-flags {
+  display: inline-flex;
+}
+.bn-edit-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.bn-edit-fields > .field {
+  flex: 1 1 180px;
+}
+.bn-edit-fields > .bn-price-field {
+  flex: 0 1 140px;
+}
+.bn-edit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bn-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bn-pick-row > .cat-pick-field {
+  flex: 1 1 100%;
+}
+.bn-remember {
+  align-items: flex-start;
+}
+.bn-remember small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.bn-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bn-danger {
+  align-self: flex-start;
+}
+.bn-paid {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.bn-paid strong {
+  color: var(--ink);
+}
+.bn-kid-list {
+  background: var(--bg);
+}
+.bn-kid .r-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bn-effect {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+button.row.bn-parent {
+  width: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.bn-parent .r-sub {
+  margin: 0 0 2px;
+}
+/* Zuordnung ändern: sichtbares Feld, darüber ein unsichtbares <select> (16 px, kein Zoom) */
+.link-pick {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+}
+.link-pick-face {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px 0 14px;
+  border: var(--bw-s) solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--card);
+  font: 500 15px/1.2 var(--f-text);
+}
+.link-pick-face small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.link-pick-face .icon {
+  margin-left: auto;
+}
+.link-pick-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.link-pick:has(.link-pick-select:focus-visible) .link-pick-face {
+  border-color: var(--ink);
+}
+.link-pick:has(.link-pick-select:disabled) .link-pick-face {
+  opacity: 0.6;
+}
+
+/* Formulare in Sheets (Angaben, Position hinzufügen) */
+.bn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bn-euro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* Summe: Vergleich, ausgeschlossener Teil */
+.bn-sum-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.bn-sum-body > .info-list {
+  align-self: stretch;
+}
+.bn-sum-body > .sh-p {
+  margin: 0;
+}
+.bn-excluded-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+.bn-excluded-part strong {
+  color: var(--ink);
+}
+
+/* Hinweise nach dem Trennen oder Zusammensetzen */
+.notice-text {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.notice-text .mark {
+  margin-top: -2px;
+}
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- Hinweise am Bon (receipt-checks.tsx): Datum, Duplikat, Fremdwährung, „Teil fehlt?“ --------------- */
+/* Karte mit Titel (Zeichen und Barlow), Text und Knöpfen. Unsicher (Datum) gestrichelt mit „?“, braucht dich
+   (Duplikat, Währung, unplausibles Datum, Teil fehlt) mit Amber-„!“ am Titel. Auch in „Prüfen“. */
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.issue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border: var(--bw) solid transparent;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.issue-uncertain {
+  border-style: dashed;
+  border-color: var(--ink-2);
+}
+.issue-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 19px/1.15 var(--f-display);
+  letter-spacing: 0.003em;
+}
+.issue-text {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 15px/1.45 var(--f-text);
+}
+.issue-text strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.issue-link {
+  color: var(--ink);
+  font-weight: 600;
+}
+.issue-choices,
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.issue-choice {
+  font-family: var(--f-num);
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.issue-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.issue-form .field {
+  flex: 1 1 160px;
+}
+.issue-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+.issue-match p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 15px;
+}
+/* In der Prüfkarte stehen die Hinweise ohne eigene Karte untereinander (pruefen.css setzt die Trennlinie). */
+.rv-receipt .issue {
+  border-radius: 0;
+  background: none;
+}
+/* Duplikat: beide Fotos nebeneinander, oben angeschnitten; Tippen öffnet das ganze Foto. */
+.dup-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-width: 640px;
+}
+.dup-photo {
+  margin: 0;
+  min-width: 0;
+}
+.photo-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+button.photo-frame {
+  cursor: zoom-in;
+}
+.photo-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.photo-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(17, 17, 17, 0.72);
+  color: #ffffff;
+  font: 600 12px/1 var(--f-text);
+}
+.photo-expand {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111111;
+}
+.dup-compare .photo-frame {
+  height: 240px;
+  max-height: none;
+}
+.dup-compare .photo-frame img {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.dup-photo-none {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: center;
+}
+@media (min-width: 900px) {
+  .dup-compare .photo-frame {
+    height: 320px;
+  }
+}
+
+/* ---- Detail einer Position (pd-*) ------------------------------------------------------------------- */
+.pd-grid,
+.pd-main,
+.pd-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pd-hero-raw {
+  margin: 7px 0 0;
+  color: var(--ink-2);
+  font: 500 13.5px/1.35 var(--f-num);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.pd-thumb {
+  flex: none;
+  width: 56px;
+  height: 74px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Bon-Bezug oben im Helden: „Discount Nord · Di, 24.11.2026 ›“ (öffnet den Bon) */
+.pd-hero .hero-top {
+  margin-bottom: 6px;
+}
+.pd-hero-bon {
+  min-height: var(--tap);
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+.pd-hero-bon .icon {
+  color: var(--ink-2);
+}
+.pd-hero-head {
+  margin-bottom: 18px;
+}
+.pd-hero-sent b {
+  font-weight: 600;
+}
+.pd-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+.pd-pager {
+  display: flex;
+  align-items: center;
+}
+.pd-pager-text {
+  min-width: 44px;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--f-num);
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: nowrap;
+}
+.pd-pager-off {
+  opacity: 0.3;
+  cursor: default;
+}
+.pd-pager-off:hover {
+  background: none;
+}
+.pd-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pd-card > .suggest,
+.pd-card > .hl-choices,
+.pd-card > [role='status'],
+.pd-card > .alert {
+  align-self: stretch;
+}
+.pd-text {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 15px/1.45 var(--f-text);
+}
+.pd-now {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.pd-now-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 16px/1.2 var(--f-text);
+}
+.pd-origin {
+  color: var(--muted);
+  font: 400 13.5px/1.4 var(--f-text);
+}
+/* jetzige Kategorie als Knopf: Marke, Herkunft, „Ändern“ */
+.pd-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pd-current-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--ink-2);
+  font: 500 14.5px/1 var(--f-text);
+}
+.pd-current:hover .pd-current-go {
+  color: var(--ink);
+}
+.pd-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font-size: 14.5px;
+}
+.pd-saved:focus {
+  outline: none;
+}
+.pd-saved:focus-visible {
+  box-shadow: inset 0 0 0 var(--bw) var(--ink);
+}
+.pd-saved-text {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.pd-saved-line {
+  display: block;
+}
+.pd-saved-line + .pd-saved-line {
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+.pd-remember {
+  min-height: 40px;
+}
+.pd-note-text {
+  margin: 0;
+  color: var(--muted);
+  font: 400 13.5px/1.45 var(--f-text);
+}
+/* Gesundheit: drei Knöpfe nebeneinander, auch am Handy (Muster oben, Name darunter) */
+.pd-card .hl-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pd-card .hl-choice {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+  min-height: 72px;
+  padding: 10px 12px;
+  border-width: var(--bw-s);
+  border-color: var(--line-2);
+  border-radius: var(--r-md);
+  font-size: 14.5px;
+}
+.pd-card .hl-choice[aria-pressed='true'] {
+  border-color: var(--ink);
+}
+.pd-card .hl-choice > .icon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  margin: 0;
+}
+.pd-card .hl-choice .choice-tag {
+  margin: 0;
+  color: var(--muted);
+  font: 600 12px/1.2 var(--f-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pd-card > [role='status']:empty {
+  margin-top: -12px;
+}
+/* Kategorie im Sheet: Auswahlfelder nach Bereich, gewählt in der Kategoriefarbe mit Haken */
+.pd-form,
+.pd-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pd-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cat-options-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cat-options-group .f-label {
+  margin: 0;
+}
+.cat-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.cat-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: var(--bw-s) solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  font: 500 14.5px/1.2 var(--f-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cat-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.cat-option:hover {
+  border-color: var(--muted);
+}
+.cat-option:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.cat-option-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.cat-option-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+}
+.cat-option-none .cat-option-box {
+  border: var(--bw-s) dashed currentColor;
+  background: transparent;
+}
+.cat-option-tag {
+  display: block;
+  margin-top: 2px;
+  font: 600 11.5px/1.2 var(--f-text);
+  opacity: 0.8;
+}
+.cat-option.is-checked {
+  border-color: var(--cat-bg);
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  font-weight: 600;
+}
+.cat-option.is-checked .cat-option-box {
+  background: var(--cat-fg);
+  color: var(--cat-bg);
+}
+.cat-option-none {
+  border-style: dashed;
+  border-color: var(--ink-2);
+}
+.cat-option-none.is-checked {
+  border-width: var(--bw);
+  background: var(--card-2);
+}
+/* gewähltes „Ausgeschlossen“: Rahmen sichtbar lassen (die Fläche hebt sich vom Grund kaum ab) */
+.cat-option.cat-excluded.is-checked {
+  border-color: var(--ink-2);
+}
+/* Auf dem Bon: Bon-Text wie gedruckt, Rabatte und Pfand darunter, „Bezahlt“ */
+.pd-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+}
+.pd-raw {
+  font: 500 14.5px/1.35 var(--f-num);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.pd-price {
+  font: 500 14px/1.4 var(--f-num);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.pd-child-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  color: var(--ink-2);
+}
+.pd-child-text > .icon {
+  color: var(--muted);
+}
+.pd-child .pd-raw {
+  font-size: 13.5px;
+}
+.pd-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pd-paid {
+  font-weight: 600;
+}
+.pd-paid .pd-price {
+  font-weight: 700;
+}
+.pd-same-summary {
+  margin: 0 2px;
+  color: var(--muted);
+  font: 400 13px/1.4 var(--f-text);
+}
+.pd-other {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* Foto: gekürzt; Tippen oder „Ganzes Foto zeigen“ öffnet den Fotobetrachter */
+.pd-photo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+}
+.pd-photo-frame {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--card-2);
+  cursor: zoom-in;
+}
+.pd-photo-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (min-width: 761px) {
+  .pd {
+    max-width: calc(720px + 2 * var(--gutter));
+  }
+}
+@media (min-width: 1000px) {
+  .pd {
+    max-width: calc(1200px + 2 * var(--gutter));
+  }
+  .pd-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    gap: 0 32px;
+    align-items: start;
+  }
+  .pd-side > .sec:first-child {
+    margin-top: 0;
+  }
+  .pd-photo-frame {
+    max-height: 520px;
+  }
+  /* Das Foto steht am Desktop groß daneben */
+  .pd-thumb {
+    display: none;
+  }
+  .cat-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==== Lange Bons aus mehreren Fotos (PLAN.md Abschnitt 19, Bausteine in parts-ui.tsx) ====
+   Sicher = Tinte mit Haken, Vorschlag und „leicht anders“ = gestrichelt mit „?“, kein Treffer = Amber mit „!“,
+   doppelt = leerer Rahmen. Auch in der Prüfkarte „Gehören diese Fotos zu einem Bon?“ (pruefen.css). */
+
+/* Kleine Zeichen (20 px) in der Gegenüberstellung und in „Woran die App das erkennt“ */
+.mark-sm {
+  width: 20px;
+  height: 20px;
+  border-width: var(--bw-s);
+}
+
+/* Sheet „Nahtstelle“ */
+.join {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.join-lead {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 15px/1.45 var(--f-text);
+}
+.join-lead b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.join-seam {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Sheet „Trennen“ */
+.split-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.split-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--bg);
+}
+.split-title {
+  margin: 0;
+  font: 700 19px/1.15 var(--f-display);
+}
+.split-item p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* Zeilenleiste: je Foto ein Balken in Zeilen, aus Zahlen gezeichnet (keine Bildpositionen) */
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+}
+.strip-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.strip-cap {
+  padding-left: calc(var(--from) / var(--total) * 100%);
+  color: var(--ink-2);
+  font: 400 12px/1.3 var(--f-text);
+}
+.strip-cap.is-right {
+  padding-left: 0;
+  text-align: right;
+}
+.strip-cap b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.strip-bar {
+  display: flex;
+  gap: 2px;
+  width: calc((var(--to) - var(--from)) / var(--total) * 100%);
+  height: 14px;
+  margin-left: calc(var(--from) / var(--total) * 100%);
+}
+.strip-bar span {
+  min-width: 2px;
+  border-radius: 3px;
+}
+.seg-count {
+  background: var(--ink);
+}
+.seg-dup {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ink-2);
+}
+.strip-brace {
+  width: calc((var(--to) - var(--from)) / var(--total) * 100%);
+  height: 8px;
+  margin-left: calc(var(--from) / var(--total) * 100%);
+  border: 2px solid var(--ink);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+}
+.strip-brace-text {
+  padding-left: calc(var(--from) / var(--total) * 100%);
+  font: 600 13px/1.3 var(--f-text);
+}
+.strip-brace-text.is-right {
+  padding-left: 0;
+  text-align: right;
+}
+.strip-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 6px;
+  color: var(--ink-2);
+  font: 400 12px/1.3 var(--f-text);
+}
+.strip-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.strip-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* Nahtstelle zwischen den Fotos */
+.seam {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--card-2);
+}
+.sh .seam {
+  background: var(--bg);
+}
+.seam-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seam-head h3 {
+  margin: 0;
+  font: 700 18px/1.15 var(--f-display);
+}
+.seam-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.seam-text,
+.seam-none {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 14.5px/1.45 var(--f-text);
+}
+.seam-text b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Zwei Ausschnitte nebeneinander: unten auf Foto 1 | oben auf Foto 2 (nur angeschnitten, keine Markierung) */
+.crops {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 560px;
+}
+.crop-fig {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+}
+.crop-cap {
+  color: var(--ink-2);
+  font: 600 12px/1.2 var(--f-text);
+}
+.crop {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--card);
+  cursor: zoom-in;
+}
+@media (min-width: 700px) {
+  .crop {
+    aspect-ratio: 5 / 6;
+  }
+}
+.crop img {
+  position: absolute;
+  left: -40%;
+  width: 180%;
+  max-width: none;
+  height: auto;
+}
+.crop-bottom img {
+  bottom: 0;
+}
+.crop-top img {
+  top: 0;
+}
+.crops-note {
+  margin: 0;
+  color: var(--muted);
+  font: 400 12.5px/1.4 var(--f-text);
+}
+
+/* Gegenüberstellung der doppelten Zeilen (Bon-Text in Helix Mono, wie gedruckt) */
+.pairs-box {
+  container: pairs / inline-size;
+}
+.pairs {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 12px 6px;
+  border-radius: var(--r-md);
+  background: var(--card);
+}
+.pairs-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 10px 0 8px;
+  border-bottom: var(--bw-s) solid var(--line-2);
+  font: 600 12.5px/1.3 var(--f-text);
+}
+.pairs-head small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.pairs-head .pair-no {
+  display: none;
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+  grid-template-areas: 'a m b' 'n n n';
+  gap: 0 10px;
+  align-items: start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pair:last-child {
+  border-bottom: 0;
+}
+.pair > .pair-mark {
+  grid-area: m;
+}
+.pair > .pair-a {
+  grid-area: a;
+}
+.pair > .pair-b {
+  grid-area: b;
+}
+.pair > .pair-note {
+  grid-area: n;
+}
+.pair-no {
+  display: none;
+  flex: none;
+  width: 1.1em;
+  color: var(--muted);
+  font: 600 12px/1.4 var(--f-text);
+}
+.pair-cell {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  min-width: 0;
+  font: 400 13px/1.4 var(--f-num);
+  letter-spacing: -0.03em;
+}
+@container pairs (max-width: 539px) {
+  .pairs-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pairs-head > span:empty {
+    display: none;
+  }
+  .pairs-head .pair-no {
+    display: inline-block;
+  }
+  .pairs-head small {
+    display: inline;
+  }
+  .pair {
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-areas: 'm a' '. b' '. n';
+    gap: 2px 10px;
+  }
+  .pair-no {
+    display: inline-block;
+  }
+  .pair-cell {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    font-size: 12.5px;
+  }
+  .pair-text {
+    flex: 1 1 auto;
+  }
+}
+.pair-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pair-price {
+  margin-left: auto;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pair-cell.is-dup {
+  color: var(--ink-2);
+}
+.pair .mark {
+  margin-top: -1px;
+}
+.pair-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 4px;
+  color: var(--ink-2);
+  font: 400 12.5px/1.4 var(--f-text);
+}
+.pair-note b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.pair mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--bg);
+}
+.pair-gap {
+  grid-column: 1 / -1;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font: 400 12.5px/1.3 var(--f-text);
+  text-align: center;
+}
+.pairs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.pairs-sum {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.pairs-sum b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Woran die App das erkennt */
+.why {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.why h4 {
+  margin: 0;
+  font: 700 18px/1.15 var(--f-display);
+  letter-spacing: 0.003em;
+  text-transform: none;
+}
+.why ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.why li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ink-2);
+  font: 400 14px/1.45 var(--f-text);
+}
+.why li b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* „Danach“: Summenprüfung im Kleinen */
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+}
+.after-hint {
+  border: var(--bw-s) solid var(--line-2);
+}
+.after-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 15px/1.25 var(--f-text);
+}
+.after-cap {
+  color: var(--ink-2);
+  font: 600 12px/1.2 var(--f-text);
+}
+.after-nums {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.after-nums b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Sheet „Mit anderem Bon zusammensetzen“ (MergeDialog): Kandidaten und Vorschau; am Desktop zwei Spalten */
+.dlg-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'this' 'pick' 'prev';
+  align-content: start;
+  gap: 18px;
+}
+.dlg-body.has-pick {
+  grid-template-areas: 'this' 'prev' 'pick';
+}
+.dlg-pick {
+  grid-area: pick;
+}
+.dlg-prev {
+  grid-area: prev;
+}
+@media (min-width: 900px) {
+  .bon-sh-wide .dlg-body,
+  .bon-sh-wide .dlg-body.has-pick {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-areas: 'this this' 'pick prev';
+    gap: 20px 28px;
+  }
+}
+.dlg-this {
+  grid-area: this;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.dlg-this b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.dlg-this .label {
+  color: var(--muted);
+  font: 600 12px/1.2 var(--f-text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.dlg-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.dlg-col > .section-title {
+  margin: 0;
+  color: var(--ink);
+  font: 700 19px/1.15 var(--f-display);
+  letter-spacing: 0.003em;
+  text-transform: none;
+}
+.dlg-col > p {
+  margin: 0;
+}
+.dlg-empty {
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.dlg-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.cands {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cand {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 12px;
+  border: var(--bw-s) solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cand:hover {
+  border-color: var(--muted);
+}
+.cand-radio {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  display: grid;
+  place-items: center;
+  border: var(--bw-s) solid var(--ink-2);
+  border-radius: 50%;
+}
+.cand[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.cand[aria-pressed='true'] .cand-radio {
+  border-color: var(--ink);
+}
+.cand[aria-pressed='true'] .cand-radio::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.cand-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cand-name {
+  font: 600 15px/1.25 var(--f-text);
+  overflow-wrap: anywhere;
+}
+.cand-sub {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cand-sum {
+  font: 500 14px/1.35 var(--f-num);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.cand-match {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-top: 4px;
+  font-size: 13.5px;
+}
+.cand-match.is-none {
+  color: var(--muted);
+}
+.cand-best {
+  color: var(--ink-2);
+  font: 600 12px/1.2 var(--f-text);
+}
+.order {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.order p {
+  margin: 0;
+}
+.order b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.match-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 700 19px/1.2 var(--f-display);
+}

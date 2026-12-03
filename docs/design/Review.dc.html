@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Unklassifiziertes zuordnen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#565C66}a:hover{color:#15171A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5F1; color: #15171A; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="padding: 28px 20px 0; display: flex; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #565C66">ZETTELKASSE</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Zuordnen</h1>
+</div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; background: #FFF4D6; color: #5C3D00; border-radius: 8px; padding: 6px 10px; margin-bottom: 4px">{{openLabel}}</span>
+</div>
+<div style="flex-grow: 1; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden">
+<sc-if value="{{hasCur}}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border-radius: 4px; padding: 18px 18px 16px; box-shadow: 0 1px 4px rgba(21,23,26,0.12); display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #565C66"><span>{{cur.shop}}</span><span>Ausschnitt vom Bon</span></div>
+<div style="border-top: 1px dashed #A9AFA4; border-bottom: 1px dashed #A9AFA4; padding: 14px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-family: 'JetBrains Mono', monospace">
+<span style="font-size: 20px; font-weight: 500">{{cur.raw}}</span>
+<span style="font-size: 18px">{{cur.price}}</span>
+</div>
+<p style="margin: 0; font-size: 13.5px; color: #3B4048; line-height: 1.45">Das Modell war unsicher. Vermutung: <strong style="font-weight: 600">{{cur.guess}}</strong> ({{cur.conf}})</p>
+</div>
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Welche Kategorie passt?</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="8">
+<button onClick="{{ c.pick }}" style="min-height: 48px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border-radius: 12px; border: {{c.border}}; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #15171A; cursor: pointer; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 12px; height: 12px; border-radius: 3px; background: {{c.color}}"></span>{{c.name}}
+</button>
+</sc-for>
+</div>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: #3B4048">
+<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #15171A">
+Für künftige Bons merken
+</label>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+<div style="background: #DDF3E1; color: #0B5C1A; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Alles zugeordnet</span>
+<span style="font-size: 14.5px; line-height: 1.45">Deine Zuordnungen fließen sofort in die Auswertung ein und gelten als Regel für neue Bons.</span>
+</div>
+<a href="Dashboard.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 54px; border-radius: 14px; background: #15171A; color: #FFFFFF; font-size: 16px; font-weight: 600; text-decoration: none">Zur Auswertung</a>
+</sc-if>
+<sc-if value="{{hasLog}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #565C66">Gerade zugeordnet</h2>
+<sc-for list="{{log}}" as="l" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 9px; font-size: 13.5px">
+<span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 3px; background: {{l.color}}"></span>
+<span style="font-family: 'JetBrains Mono', monospace">{{l.raw}}</span>
+<span style="color: #565C66">→ {{l.name}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<nav style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E1E4DD; padding: 6px 4px 14px">
+<a href="Upload.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 500; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15V4M6.5 8.5L11 4l4.5 4.5M4 18h14"/></svg>Hochladen</a>
+<a href="Queue.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 500; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h14M4 11h14M4 16h9"/></svg>Queue</a>
+<a href="Review.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 600; color: #15171A; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h9l7 6-7 6H3z"/><circle cx="8" cy="11" r="1.2"/></svg>Prüfen</a>
+<a href="Dashboard.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 500; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 18v-6M11 18V5M17 18v-9"/></svg>Auswertung</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const picks = st.picks || [];
+const cats = [
+{ name: 'Obst & Gemüse', color: '#257DE0' },
+{ name: 'Fleisch & Fisch', color: '#F47230' },
+{ name: 'Milchprodukte', color: '#00B894' },
+{ name: 'Backwaren', color: '#F2A600' },
+{ name: 'Süßes & Snacks', color: '#EE7FAC' },
+{ name: 'Getränke', color: '#008A17' },
+{ name: 'Haushalt & Drogerie', color: '#6A4CE2' },
+{ name: 'Überspringen', color: '#C9CDD3' }
+];
+const items = [
+{ raw: 'KNOBL.BAG 2ST', shop: 'REWE · 24.11.2026', price: '1,98 €', guess: 'Backwaren', conf: '41 % sicher' },
+{ raw: 'BALEA DG 300ML', shop: 'dm · 22.11.2026', price: '1,45 €', guess: 'Haushalt & Drogerie', conf: '48 % sicher' },
+{ raw: 'DMBIO HFRDR 1L', shop: 'dm · 22.11.2026', price: '1,35 €', guess: 'Getränke', conf: '37 % sicher' },
+{ raw: 'PROF.ZB MED 2X', shop: 'dm · 22.11.2026', price: '2,95 €', guess: 'Haushalt & Drogerie', conf: '44 % sicher' }
+];
+const idx = picks.length;
+const cur = items[idx] || { raw: '', shop: '', price: '', guess: '', conf: '' };
+const left = items.length - idx;
+return {
+hasCur: idx < items.length,
+done: idx >= items.length,
+openLabel: left > 0 ? left + ' offen' : '0 offen',
+cur,
+chips: cats.map((c) => ({
+...c,
+border: c.name === cur.guess ? '2px solid #15171A' : '1px solid #C9CDD3',
+pick: () => this.setState({ picks: picks.concat([{ raw: cur.raw, name: c.name, color: c.color }]) })
+})),
+hasLog: picks.length > 0,
+log: picks.slice(-3).reverse()
+};
+}
+}
+</script>
+</body>
+</html>

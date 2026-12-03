@@ -1,0 +1,995 @@
+/* Bereich Prüfen (Richtung C, docs/DESIGN.md „Bereich Prüfen“): pages/Review.tsx, review-ui.tsx und
+   JoinCard/JoinsSection in parts-ui.tsx. Eine Frage pro Karte als Held: Marke „! …“, Ausschnitt vom Foto,
+   gelesene Zeile, Frage (Barlow), Satz, große Antworten. Dieselben Fragen kompakt in der Liste (.rv-li).
+   Alle Klassen mit Präfix rv-; Tokens und Bausteine aus base.css. */
+
+/* ---- Seite und Kopf ------------------------------------------------------------------------------ */
+
+.rv-page {
+  gap: 12px;
+}
+.rv-main,
+.rv-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* Kopf: links „Zurück“ (zur zuletzt zurückgelegten Frage) oder der Titel, Mitte „3 von 8“, rechts Karten | Liste */
+.rv-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin: 0 -6px;
+}
+.rv-head-l {
+  display: flex;
+  justify-self: start;
+  min-width: 0;
+}
+.rv-head-r {
+  display: flex;
+  justify-self: end;
+  grid-column: 3;
+}
+.rv-count {
+  margin: 0;
+  font: 700 20px/1 var(--f-display);
+  white-space: nowrap;
+}
+.rv-count span,
+.rv-count-done {
+  color: var(--muted);
+  font-weight: 500;
+}
+.rv-filter {
+  display: flex;
+}
+.rv-stage {
+  display: flex;
+  flex-direction: column;
+  scroll-margin-top: 4px; /* dazu scroll-padding-top des Dokuments (Kopf) */
+}
+.rv-enter {
+  animation: rv-in 0.22s ease-out;
+}
+@keyframes rv-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---- Frage als Held -------------------------------------------------------------------------------- */
+
+.rv-hero {
+  padding: 14px;
+  color-scheme: dark; /* Datumsfeld und Häkchen passend zur dunklen Fläche */
+}
+.rv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+.rv-top .kick,
+.rv-top .sigtag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rv-top .ibtn {
+  margin: -6px -8px -6px auto;
+}
+
+/* Ausschnitt vom Foto: Lage aus der Zeilennummer geschätzt, deshalb großzügig und ohne Markierung */
+.rv-crop {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / var(--rv-ratio, 0.6);
+  margin: 12px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card-2);
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Das Foto samt Markierung, verschoben und vergrößert als Ganzes */
+.rv-crop-view {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+.rv-crop-view img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Markierung der Zeile (nur mit bekannter Lage): wie mit dem Textmarker, die Schrift bleibt lesbar */
+.rv-crop-mark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+}
+.rv-crop-mark polygon {
+  fill: var(--sig-mark);
+}
+.rv-crop-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.rv-fig {
+  margin: 0;
+  min-width: 0;
+}
+.rv-fig .rv-crop {
+  margin-top: 0;
+}
+.rv-fig-cap {
+  margin: 6px 2px 0;
+  color: var(--ink-2);
+  font: 500 12.5px/1.2 var(--f-text);
+}
+/* zwei Ausschnitte nebeneinander (Nahtstelle zweier Fotos) */
+.rv-pair,
+.rv-dup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+/* Duplikat: beide Fotos oben angeschnitten nebeneinander */
+.rv-dup-fig {
+  margin: 0;
+  min-width: 0;
+}
+.rv-dup-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card-2);
+  cursor: zoom-in;
+}
+.rv-dup-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.rv-dup-none {
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+  font: 500 13px/1.2 var(--f-text);
+  cursor: default;
+}
+/* ohne Foto: die Zeile mit den Zeilen davor und danach, wie gedruckt */
+.rv-ctx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--muted);
+  font: 400 13px/1.45 var(--f-num);
+  letter-spacing: -0.02em;
+}
+.rv-ctx span,
+.rv-ctx b {
+  overflow-wrap: anywhere;
+}
+.rv-ctx b {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* gelesene Zeile unter dem Bild */
+.rv-raw {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 2px 0;
+  color: var(--ink-2);
+  font: 400 13px/1.35 var(--f-num);
+  letter-spacing: -0.02em;
+}
+.rv-raw-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rv-raw em {
+  margin-right: 6px;
+  font: 500 12px/1 var(--f-text);
+  font-style: normal;
+  letter-spacing: 0;
+}
+/* „Unsicher gelesen“: gestrichelt mit „?“ wie überall „unsicher“ */
+.rv-raw em.rv-raw-unsure {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 4px;
+  border: var(--bw-s) dashed currentColor;
+  border-radius: 6px;
+}
+.rv-raw-amt {
+  white-space: nowrap;
+}
+.rv-raw-plain .rv-raw-text {
+  font: 400 14px/1.35 var(--f-text);
+  letter-spacing: 0;
+}
+
+/* Frage und Satz */
+.rv-q {
+  margin: 16px 2px 0;
+  font: 700 34px/1.02 var(--f-display);
+  font-size: min(34px, 9.4cqi);
+  letter-spacing: 0.002em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.rv-s {
+  margin: 8px 2px 0;
+  color: var(--ink-2);
+  font: 400 15px/1.4 var(--f-text);
+}
+.rv-s b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rv-link {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ---- Antworten ---------------------------------------------------------------------------------------- */
+
+.rv-ans {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+/* Vorschlag: helle Fläche auf dem Helden (in der Liste Tinte), Haken bzw. Farbfeld vorn */
+.rv-yes {
+  --yes-bg: var(--ink);
+  --yes-fg: var(--bg);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--yes-bg);
+  color: var(--yes-fg);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.rv-yes > * {
+  --ink: var(--yes-fg);
+  --ink-2: var(--yes-fg);
+  --bg: var(--yes-bg);
+}
+.rv-yes:hover {
+  opacity: 0.92;
+}
+.rv-yes:active {
+  opacity: 0.85;
+}
+.rv-yes:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rv-ck {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--yes-fg);
+  color: var(--yes-bg);
+}
+.rv-sw {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+.rv-sw .cat-swatch {
+  border-radius: 10px;
+}
+.rv-sw-health .hl-swatch {
+  width: 30px !important;
+  height: 30px !important;
+}
+.rv-yes-t {
+  flex: 1;
+  min-width: 0;
+}
+.rv-yes-t b {
+  display: block;
+  font: 700 22px/1.05 var(--f-display);
+  overflow-wrap: anywhere;
+}
+.rv-yes-t small {
+  display: block;
+  margin-top: 3px;
+  font: 400 13px/1.3 var(--f-text);
+  opacity: 0.72;
+}
+/* zweite Antwort: Umriss */
+.rv-alt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--bw) var(--ink);
+  color: var(--ink);
+  font: 500 15.5px/1.15 var(--f-text);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.rv-alt:hover,
+.rv-alt:active,
+.rv-alt[aria-pressed='true'] {
+  background: var(--press);
+}
+.rv-alt:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rv-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.rv-one {
+  display: grid;
+}
+/* leise Antwort: „Alle Kategorien …“, „Anderes Datum …“ */
+.rv-later {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 14.5px/1 var(--f-text);
+  cursor: pointer;
+}
+.rv-later:hover {
+  color: var(--ink);
+}
+
+/* Kategorie wählen: Farbfeld und Name, zwei Spalten */
+.rv-picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.rv-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--ink);
+  font: 500 13.5px/1.15 var(--f-text);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rv-pick:hover,
+.rv-pick:active {
+  background: var(--press);
+  box-shadow: inset 0 0 0 1.5px var(--line-2);
+}
+.rv-pick:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rv-pick .cat-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.rv-pick-name {
+  min-width: 0;
+}
+.rv-pick-name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font: 400 11.5px/1.2 var(--f-text);
+}
+.rv-all {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rv-area-t {
+  display: block;
+  margin: 0 2px 6px;
+  color: var(--ink-2);
+  font: 600 12.5px/1 var(--f-text);
+}
+
+/* Rabatt: Artikel davor / danach / ganzer Einkauf */
+.rv-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rv-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--bw) var(--ink);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rv-opt:hover,
+.rv-opt:active {
+  background: var(--press);
+}
+.rv-opt:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rv-opt-l {
+  color: var(--ink-2);
+  font: 600 12.5px/1.2 var(--f-text);
+}
+.rv-opt-name {
+  font: 600 16px/1.2 var(--f-text);
+  overflow-wrap: anywhere;
+}
+.rv-opt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font: 400 13px/1.3 var(--f-text);
+}
+.rv-opt-meta .num {
+  font-family: var(--f-num);
+  letter-spacing: -0.03em;
+}
+
+/* Euro-Betrag eintragen */
+.rv-euro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rv-euro-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 68px;
+  padding: 0 18px;
+  border-radius: 18px;
+  background: var(--card-2);
+  box-shadow: inset 0 0 0 var(--bw-s) var(--line-2);
+  cursor: text;
+}
+.rv-euro-field:focus-within {
+  box-shadow: inset 0 0 0 var(--bw) var(--ink);
+}
+.rv-euro-field:has(input[aria-invalid='true']) {
+  box-shadow: inset 0 0 0 var(--bw) var(--sig);
+}
+.rv-euro-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: 700 36px/1 var(--f-display);
+  text-align: right;
+}
+.rv-euro-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.rv-euro-unit {
+  color: var(--ink-2);
+  font: 700 26px/1 var(--f-display);
+}
+.rv-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px;
+  font: 600 13.5px/1.3 var(--f-text);
+}
+/* Anderes Datum */
+.rv-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.rv-form .field {
+  flex: 1 1 170px;
+}
+.rv-form .field-label {
+  color: var(--ink-2);
+  font: 500 13px/1.2 var(--f-text);
+}
+.rv-form .btn {
+  min-height: 48px;
+}
+
+/* merken, einzeln ausschließen */
+.rv-after {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+.rv-remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 2px;
+  color: var(--ink-2);
+  font: 400 14px/1.3 var(--f-text);
+  cursor: pointer;
+}
+.rv-remember input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.rv-exclude {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--card-2);
+}
+.rv-exclude-t {
+  color: var(--ink-2);
+  font: 500 13px/1.3 var(--f-text);
+}
+.rv-exclude ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rv-exclude li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 4px 0;
+  font: 400 13px/1.3 var(--f-text);
+}
+.rv-exclude li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* unter der Karte: Händler, Tag, Betrag (Link zum Bon) und „Später“ */
+.rv-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: -4px 4px 0;
+  color: var(--muted);
+  font: 400 13px/1.3 var(--f-text);
+}
+.rv-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--tap);
+  color: inherit;
+  text-decoration: none;
+}
+.rv-place:hover {
+  color: var(--ink);
+}
+.rv-skip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 0 2px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--f-text);
+  cursor: pointer;
+}
+.rv-skip:hover {
+  color: var(--ink);
+}
+
+/* Fertig */
+.rv-done {
+  padding: 22px 18px 20px;
+}
+.rv-big-ck {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.rv-done .rv-q {
+  margin-top: 0;
+}
+
+/* ---- Liste: dieselben Fragen kompakt auf hellen Karten --------------------------------------------- */
+
+/* Raster: oben Marke und Ort, links Frage und Satz, rechts ein kleiner Ausschnitt (Tippen = ganzes Foto),
+   darunter gelesene Zeile und Antworten. Zwei Fotos (Duplikat, Nahtstelle) und der Zusammenhang ohne Foto
+   stehen über die ganze Breite. */
+.rv-li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top top'
+    'wide wide'
+    'q media'
+    's media'
+    'raw raw'
+    'ans ans'
+    'after after';
+  align-content: start;
+  column-gap: 12px;
+  padding: 12px 14px;
+  container-type: inline-size;
+}
+.rv-li > .rv-top {
+  grid-area: top;
+}
+.rv-li > .rv-crop {
+  grid-area: media;
+  align-self: start;
+  width: 112px;
+  margin-top: 10px;
+}
+.rv-li > .rv-pair,
+.rv-li > .rv-dup,
+.rv-li > .rv-ctx {
+  grid-area: wide;
+  margin-top: 10px;
+}
+.rv-li > .rv-raw {
+  grid-area: raw;
+}
+.rv-li > .rv-q {
+  grid-area: q;
+}
+.rv-li > .rv-s {
+  grid-area: s;
+  align-self: start;
+}
+.rv-li > .rv-ans {
+  grid-area: ans;
+}
+.rv-li > .rv-after {
+  grid-area: after;
+}
+.rv-li .rv-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font: 400 12.5px/1.2 var(--f-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-li .rv-meta .rv-place {
+  min-height: 32px;
+}
+.rv-li .rv-crop-zoom {
+  right: 4px;
+  bottom: 4px;
+  width: 24px;
+  height: 24px;
+}
+.rv-li .rv-q {
+  margin-top: 10px;
+  font-size: 22px;
+  line-height: 1.08;
+}
+.rv-li .rv-s {
+  margin-top: 4px;
+  font-size: 13.5px;
+}
+.rv-li .rv-ans {
+  margin-top: 12px;
+  gap: 6px;
+}
+.rv-li .rv-yes {
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: 16px;
+}
+.rv-li .rv-yes-t b {
+  font-size: 18px;
+}
+.rv-li .rv-ck,
+.rv-li .rv-sw {
+  width: 28px;
+  height: 28px;
+}
+.rv-li .rv-sw .cat-swatch {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px;
+}
+.rv-li .rv-sw-health .hl-swatch {
+  width: 24px !important;
+  height: 24px !important;
+}
+.rv-li .rv-alt {
+  min-height: var(--tap);
+  font-size: 14.5px;
+}
+.rv-li .rv-dup-photo {
+  aspect-ratio: 4 / 3;
+}
+.rv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.rv-seg {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.rv-none {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+/* ---- Rand: Noch offen, Gerade beantwortet, Werkzeuge ------------------------------------------------------ */
+
+.rv-side .sec:first-child {
+  margin-top: 8px;
+}
+/* Am Handy nur die eine Frage; den Überblick gibt die Liste („Karten | Liste“ oben). */
+@media (max-width: 760px) {
+  .rv-next {
+    display: none;
+  }
+}
+.rv-to-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--f-text);
+  cursor: pointer;
+}
+.rv-next-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.rv-next-row > .icon {
+  color: var(--muted);
+}
+.rv-next-row .rv-mono {
+  font-size: 14px;
+}
+.rv-log-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 0;
+}
+.rv-log-raw {
+  min-width: 0;
+  font: 500 14px/1.3 var(--f-text);
+  overflow-wrap: anywhere;
+}
+.rv-log-raw.rv-mono {
+  font: 400 13.5px/1.3 var(--f-num);
+  letter-spacing: -0.02em;
+}
+.rv-log-to {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font: 400 13.5px/1.3 var(--f-text);
+}
+.rv-log-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.rv-log-row .btn {
+  margin-left: auto;
+}
+/* Mehr: Sonstiges neu prüfen, Gesundheit nachtragen – eingeklappt */
+.rv-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.rv-tool-s {
+  color: var(--ink-2);
+  font: 400 14px/1.4 var(--f-text);
+}
+.rv-tool .btn,
+.rv-fill .btn {
+  white-space: normal;
+  text-align: left;
+}
+/* HealthFillCard (health-ui.tsx) im Aufklapper: ohne eigene Überschrift (die steht am Aufklapper) */
+.rv-fill .hl-fill > .section-title {
+  display: none;
+}
+
+/* Info-Sheet (liegt in <body>, nicht in der Seite) */
+.rv-mono {
+  font-family: var(--f-num);
+  letter-spacing: -0.02em;
+}
+.rv-buys {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.rv-buys li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.rv-buys .num {
+  font-family: var(--f-num);
+  letter-spacing: -0.03em;
+}
+.rv-join-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---- Breiter ------------------------------------------------------------------------------------------- */
+
+/* Tablet: eine Spalte in der Mitte */
+@media (min-width: 761px) and (max-width: 999px) {
+  .rv-page:not(.rv-page-list) > .rv-main,
+  .rv-page:not(.rv-page-list) > .rv-side {
+    width: 100%;
+    max-width: 620px;
+    margin-inline: auto;
+  }
+}
+@media (min-width: 761px) {
+  .rv-hero {
+    padding: 20px;
+  }
+  .rv-q {
+    font-size: min(42px, 8cqi);
+  }
+  .rv-li .rv-q {
+    font-size: 22px;
+  }
+  .rv-s {
+    font-size: 16px;
+  }
+  .rv-yes {
+    min-height: 76px;
+  }
+}
+/* Desktop: die Karte groß in der Mitte, daneben „Noch offen“, „Gerade beantwortet“ und die Werkzeuge */
+@media (min-width: 1000px) {
+  .rv-page:not(.rv-page-list) {
+    display: grid;
+    grid-template-columns: minmax(0, 620px) minmax(300px, 380px);
+    justify-content: center;
+    align-items: start;
+    column-gap: 40px;
+  }
+  .rv-side {
+    position: sticky;
+    top: calc(var(--hd-h) + env(safe-area-inset-top, 0px) + 16px);
+    padding-top: var(--tap);
+  }
+  .rv-side .sec:first-child {
+    margin-top: 0;
+  }
+  /* nichts daneben (eine Frage, keine Werkzeuge): die Karte allein in die Mitte */
+  .rv-page:not(.rv-page-list):has(> .rv-side:empty) {
+    grid-template-columns: minmax(0, 620px);
+  }
+  .rv-side:empty {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .rv-grid {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  }
+}

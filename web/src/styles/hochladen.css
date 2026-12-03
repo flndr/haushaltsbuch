@@ -1,0 +1,769 @@
+/* Bereich Hochladen (Richtung C, docs/DESIGN.md „Bereich Hochladen“): Hochladen (pages/Upload.tsx),
+   Warteschlange (pages/Queue.tsx) mit „Aus mehreren Fotos“ (QueueJoins in parts-ui.tsx) und „Gesundheit
+   nachtragen“ (HealthFillQueueEntry in health-ui.tsx). Klassen mit Präfix: up-* (Hochladen und Zeilen, die
+   beide Seiten zeigen), q-* (Warteschlange), qj-* (Aus mehreren Fotos), qf (Nachtragen). Nutzt Tokens und
+   Bausteine aus base.css; Amber nur mit „!“ und Text. */
+
+/* ---- Seite: eine Spalte am Handy, ab 1000 px zwei nebeneinander ------------------------------------- */
+
+.up-grid,
+.q-grid,
+.up-main,
+.up-side,
+.q-side,
+.q-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+/* Warteschlange am Handy: erst was dich braucht, dann die Zeilen von heute; zusammengesetzte Bons (stehen auch
+   in der Liste) danach – außer ein Vorschlag wartet auf dich. */
+@media (max-width: 999px) {
+  .q-side,
+  .q-main {
+    display: contents;
+  }
+  .q-main > * {
+    order: 1;
+  }
+  .q-side > .qj:not(.has-open) {
+    order: 2;
+  }
+}
+@media (min-width: 1000px) {
+  .up-page,
+  .q-page {
+    max-width: calc(1200px + 2 * var(--gutter));
+  }
+  .up-grid,
+  .q-grid {
+    display: grid;
+    align-items: start;
+    gap: 28px;
+  }
+  .up-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .q-grid {
+    grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+  }
+  /* rechte Spalte beginnt auf Höhe des Helden */
+  .up-side > .sec:first-child,
+  .up-side > .alert:first-child + .sec,
+  .q-main > .sec:first-child {
+    margin-top: 0;
+  }
+}
+
+/* ---- Held „Bon fotografieren“ ----------------------------------------------------------------------- */
+
+.up-hero .hero-top {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+.up-icon {
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-lg);
+  background: var(--hero-fill);
+}
+.up-t {
+  margin: 14px 0 0;
+  font: 700 40px/0.98 var(--f-display);
+  letter-spacing: 0;
+}
+.up-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+}
+.up-btns-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.up-btns .btn-big,
+.up-send {
+  min-height: 56px;
+  padding: 0 12px;
+  border-radius: 16px;
+  font: 600 15.5px/1.1 var(--f-text);
+}
+.up-send {
+  margin-top: 20px;
+}
+.up-send + .up-btns {
+  margin-top: 8px;
+}
+.up-send + .up-btns .btn-big {
+  min-height: 48px;
+  font-weight: 500;
+}
+
+/* nach einer Aufnahme: letztes Foto, „Bon geht weiter“ / „Nächster Bon“ */
+.up-cam .hero-top {
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.up-cam-title {
+  color: var(--ink);
+  font: 700 22px/1 var(--f-display);
+}
+.up-cam-preview {
+  display: flex;
+  justify-content: center;
+  max-height: 42vh;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--hero-fill);
+}
+.up-cam-preview img {
+  max-height: 42vh;
+  object-fit: contain;
+}
+.up-cam-done {
+  display: flex;
+  margin: 10px auto -6px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+@media (min-width: 1000px) {
+  .up-hero {
+    padding: 22px 24px 26px;
+  }
+  /* ohne Auswahl füllt der Held die Höhe von „Heute“ daneben: Zeichen oben, Titel und Knöpfe unten */
+  .up-grid {
+    align-items: stretch;
+  }
+  .up-side {
+    align-self: start;
+  }
+  .up-main:has(> .up-hero:only-child) > .up-hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-height: 640px;
+  }
+  .up-main:has(> .up-hero:only-child) > .up-hero .up-t {
+    margin-top: auto;
+    padding-top: 48px;
+  }
+  .up-icon {
+    width: 68px;
+    height: 68px;
+  }
+  .up-t {
+    margin-top: 22px;
+    font-size: 56px;
+  }
+  .up-hero .hero-sent {
+    font-size: 16.5px;
+  }
+}
+
+/* ---- Große Zahl, Stücke und Balken im Helden (Senden, Warteschlange) ------------------------------- */
+
+.q-big {
+  margin: 2px 0 0;
+  font: 700 72px/0.9 var(--f-display);
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+.q-big small {
+  margin-left: 2px;
+  font-size: 0.36em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+@media (max-width: 380px) {
+  .q-big {
+    font-size: 60px;
+  }
+}
+@media (min-width: 1000px) {
+  .q-big {
+    font-size: 84px;
+  }
+}
+/* je Foto ein Stück: gelesen Tinte, gerade dran mittel (pulsiert sacht), offen hell – ohne Amber */
+.q-steps {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 16px;
+}
+.q-steps i,
+.q-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-2);
+}
+.q-steps i.done,
+.q-bar i {
+  background: var(--ink);
+}
+.q-steps i.now,
+.q-bar i.now {
+  background: var(--muted);
+  animation: q-pulse 1.6s ease-in-out infinite;
+}
+@keyframes q-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.q-bar {
+  display: flex;
+  margin-top: 16px;
+  overflow: hidden;
+}
+.q-bar i {
+  display: block;
+  height: 100%;
+  transition: width 0.4s ease;
+}
+.q-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.q-sub {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font: 400 13.5px/1.4 var(--f-text);
+}
+.q-sub b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.q-hero .hero-top {
+  margin-bottom: 4px;
+}
+.q-hero .up-t {
+  margin-top: 4px;
+}
+.q-hero-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* ---- Hinweise unter dem Helden: übertragen, nicht lesbar ------------------------------------------- */
+
+.up-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+a.up-note:active,
+a.up-note:hover {
+  background: var(--press);
+}
+.up-note-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 400 13.5px/1.35 var(--f-text);
+  color: var(--muted);
+}
+.up-note-text b {
+  color: var(--ink);
+  font: 600 15px/1.3 var(--f-text);
+}
+.up-note-go,
+.up-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--f-text);
+  white-space: nowrap;
+}
+
+/* ---- Ausgewählte Fotos als Kacheln ----------------------------------------------------------------- */
+
+.up-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.up-tile {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+.up-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.up-tile img.up-tile-broken {
+  visibility: hidden;
+}
+.up-tile.is-failed img {
+  opacity: 0.35;
+}
+/* Beschriftung auf dem Foto: dunkle Fläche wie der Held, damit sie auf jedem Foto lesbar bleibt */
+.up-tile-chip {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 7px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--hero) 84%, transparent);
+  color: var(--hero-ink);
+}
+.up-tile-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 12px/1.25 var(--f-text);
+}
+.up-tile-label {
+  overflow: hidden;
+  font: 600 12px/1.25 var(--f-text);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.up-tile-state + .up-tile-label {
+  font-weight: 500;
+  font-size: 11.5px;
+  color: var(--hero-ink-2);
+}
+/* wird gerade vorbereitet: abgedunkelt, drehender Bogen in der Mitte */
+.up-tile-run {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--hero) 62%, transparent);
+  color: var(--hero-ink);
+  font: 600 12.5px/1.2 var(--f-text);
+  text-align: center;
+}
+.up-tile-run .mark {
+  border-color: currentColor;
+}
+/* nicht lesbar: braucht dich – Amber mit „!“ und Text */
+.up-tile-err {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px 5px 5px;
+  border-radius: var(--r-sm);
+  background: var(--sig);
+  color: var(--sig-ink);
+  font: 600 12px/1.2 var(--f-text);
+}
+.up-tile-x {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--tap);
+  height: var(--tap);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.up-tile-x span {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hero) 78%, transparent);
+  color: var(--hero-ink);
+}
+.up-tile-x:hover span,
+.up-tile-x:active span {
+  background: var(--hero);
+}
+
+/* ---- Was gerade passiert (Hochladen) ---------------------------------------------------------------- */
+
+.up-live {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px 14px 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.up-live:hover,
+.up-live:active {
+  background: var(--press);
+}
+.up-live > .icon {
+  flex: none;
+  color: var(--muted);
+}
+.up-live-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.up-live-title {
+  font: 500 15.5px/1.3 var(--f-text);
+}
+.up-live-title b {
+  font-weight: 700;
+}
+.up-live-sub {
+  color: var(--muted);
+  font: 400 13px/1.3 var(--f-text);
+}
+.up-live .q-steps,
+.up-live .q-bar {
+  margin-top: 8px;
+}
+.up-live .q-steps i,
+.up-live .q-bar {
+  height: 4px;
+}
+.up-today .tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.up-today .more-btn {
+  margin-top: 0;
+  text-decoration: none;
+}
+.up-empty-link {
+  margin-left: -10px;
+}
+
+/* ---- Zeilen: Bon oder Foto mit Vorschaubild (Heute, Warteschlange, Schon hochgeladen) ---------------- */
+
+.up-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 9px 0;
+  color: inherit;
+  text-decoration: none;
+}
+a.up-row {
+  width: calc(100% + 28px);
+  margin-inline: -14px;
+  padding-inline: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+a.up-row:active,
+a.up-row:hover {
+  background: var(--press);
+}
+.up-th {
+  display: block;
+  width: 44px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--card-2);
+}
+.up-th img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  transform: scale(1.9);
+  transform-origin: 50% 0;
+}
+button.up-th-btn {
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.up-row-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.up-row .r-sub {
+  line-height: 1.55;
+}
+.up-part {
+  white-space: nowrap;
+}
+.up-part > .sigtag,
+.up-part > .badge,
+.up-part > .cat-tag {
+  vertical-align: 1px;
+}
+.up-busy {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.up-busy .icon {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.up-row-off .r-amt {
+  color: var(--muted);
+}
+
+/* Foto ohne Bon (Warteschlange): Schritt rechts als Zeichen, bei Fehler Knöpfe darunter */
+.q-photo {
+  padding-block: 10px;
+}
+.q-photo.is-error {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.q-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+}
+.q-photo .r-sub .sigtag {
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+.q-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.q-actions .btn-quiet {
+  padding-inline: 10px;
+}
+.q-all {
+  display: flex;
+  justify-content: center;
+}
+
+/* ---- „Gesundheit nachtragen“ in der Warteschlange (HealthFillQueueEntry) ---------------------------- */
+
+.qf {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px 14px 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.qf:hover,
+.qf:active {
+  background: var(--press);
+}
+.qf > .icon {
+  color: var(--muted);
+}
+.qf-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.qf-title {
+  font: 600 15.5px/1.25 var(--f-text);
+}
+.qf-sub {
+  color: var(--muted);
+  font: 400 12.5px/1.5 var(--f-text);
+}
+.qf-sub .sigtag {
+  vertical-align: 1px;
+}
+.qf-bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-2);
+}
+.qf-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width 0.4s ease;
+}
+.qf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.qf-count {
+  font: 700 22px/1 var(--f-display);
+  white-space: nowrap;
+}
+.qf-count small {
+  color: var(--muted);
+  font-size: 0.66em;
+  font-weight: 500;
+}
+
+/* ---- „Aus mehreren Fotos“ (QueueJoins) ---------------------------------------------------------- */
+
+.qj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qj-item {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+a.qj-item:hover,
+a.qj-item:active {
+  background: var(--press);
+}
+a.qj-item > .icon {
+  color: var(--muted);
+}
+/* zusammengesetzte Bons: Zeilen einer Liste (Karte), wie die Zeilen von „Heute“ */
+.qj-done .qj-item {
+  width: calc(100% + 28px);
+  margin-inline: -14px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 0;
+  background: none;
+}
+.qj-done .qj-item:hover,
+.qj-done .qj-item:active {
+  background: var(--press);
+}
+/* Vorschlag: gestrichelt heißt unsicher; „! Prüfen“ sagt, dass es dich braucht */
+.qj-item.is-open {
+  padding: 10px 10px 10px 12px;
+  border: var(--bw) dashed var(--ink-2);
+  background: transparent;
+}
+.qj-item.is-quiet {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 8px 8px 8px 14px;
+  border: var(--bw-s) solid var(--line-2);
+  background: transparent;
+}
+.qj-stack {
+  position: relative;
+  width: 54px;
+  height: 66px;
+}
+.qj-stack span {
+  position: absolute;
+  width: 44px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--card-2);
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+.qj-stack span:first-child {
+  left: 0;
+  top: 0;
+  z-index: 1;
+}
+.qj-stack span:last-child {
+  left: 10px;
+  top: 10px;
+  opacity: 0.6;
+}
+.qj-item.is-open .qj-stack span {
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+.qj-stack img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.qj-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.qj-title {
+  font: 700 19px/1.1 var(--f-display);
+}
+.qj-sub {
+  color: var(--ink-2);
+  font: 400 13.5px/1.35 var(--f-text);
+  overflow-wrap: anywhere;
+}
+.qj-item.is-quiet .qj-sub {
+  color: var(--muted);
+}
+.qj-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  color: var(--muted);
+  font: 400 12.5px/1.35 var(--f-text);
+}
+.qj-go {
+  align-self: center;
+}
+@media (max-width: 420px) {
+  .qj-item.is-open {
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
+  .qj-item.is-open .qj-go {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

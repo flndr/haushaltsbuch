@@ -1,0 +1,478 @@
+/* Bereich Positionen: Seite „Positionen“ (pages/Positionen.tsx) in Richtung C. Das Detail einer Position
+   steht in bon.css. Nutzt Tokens und Bausteine aus base.css (docs/DESIGN.md „Bereich Positionen“).
+
+   Aufbau: oben Suche mit Filterknopf (am Handy klebend), Schnellabfragen, aktive Filter, dann der Held mit
+   der Summe der Auswahl. Darunter bis 1099 px eine Liste (Tagesgruppen), ab 1100 px links der Held und
+   rechts die Werkzeuge, darunter die sortierbare Tabelle. Alle übrigen Filter im Sheet (am Desktop rechts). */
+
+/* ---- Seite und Kopf ---------------------------------------------------------------------------- */
+
+/* Werkzeuge (Suche, Schnellabfragen, aktive Filter): am Handy ohne eigene Box, damit die Suche an der
+   Seite klebt; ab 1100 px eine Spalte neben dem Helden */
+.pos-tools {
+  display: contents;
+}
+
+/* Suche und Filterknopf kleben unter dem Kopf, über die volle Breite auf dem Grund */
+.pos-searchbar {
+  position: sticky;
+  top: calc(var(--hd-h) + 1px + env(safe-area-inset-top, 0px));
+  z-index: 5;
+  margin: -6px calc(-1 * var(--gutter)) 0;
+  padding: 6px var(--gutter);
+  background: var(--bg);
+}
+
+/* Schnellabfragen und aktive Filter: je eine Reihe, die seitlich bis an den Rand scrollt */
+.pos-quick + .pos-active {
+  margin-top: -2px;
+}
+.chip.pos-reset {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chip.pos-reset:hover {
+  color: var(--ink);
+}
+
+/* Held: kleiner als in der Übersicht (Vorlage 64 px), Zeile oben = Auswahl, öffnet die Filter. Wird er ins Bild
+   geholt, steht er unter Kopf (scroll-padding-top) und klebender Suche (bis 1099 px, 60 px hoch). */
+.pos-hero {
+  padding-bottom: 18px;
+  scroll-margin-top: 64px;
+}
+@media (min-width: 1100px) {
+  .pos-hero {
+    scroll-margin-top: 0;
+  }
+}
+.pos-hero .hero-top {
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+.pos-hero .hero-big {
+  font-size: max(36px, min(64px, calc(100cqi / (var(--n, 5) * 0.5 + 1.3))));
+}
+.pos-pick {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 4px 6px 4px 0;
+  color: var(--ink-2);
+  font: 500 14.5px/1.3 var(--f-text);
+  text-align: left;
+}
+.pos-pick-text {
+  min-width: 0;
+}
+.pos-pick .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin: 0 5px 1px 1px;
+  vertical-align: middle;
+}
+.pos-pick-end {
+  white-space: nowrap;
+}
+.pos-pick .icon {
+  margin: -2px 0 0 4px;
+  vertical-align: middle;
+  color: var(--ink-2);
+}
+/* Ausgeschlossenes zählt nirgends: Zahl leiser */
+.pos-hero-excluded .hero-big {
+  color: var(--ink-2);
+}
+
+/* Drill-down auf ein Produkt: vier kleine Kacheln (am Handy 2 × 2, sonst in einer Reihe) */
+.pos-product .tile-amt small {
+  font-size: 0.58em;
+}
+@media (min-width: 761px) {
+  .tiles.pos-product {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Knöpfe im Leerzustand */
+.pos-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- Liste (bis 1099 px) ---------------------------------------------------------------------- */
+
+.pos-results {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* Über der Liste: Zahl links, Sortierung rechts (öffnet „Ansicht und Sortierung“) */
+.pos-listbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--tap);
+  margin: 4px 4px 0;
+}
+.pos-listbar-n {
+  color: var(--muted);
+  font: 500 13.5px/1.25 var(--f-text);
+}
+.pos-order {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap);
+  margin-right: -6px;
+  padding: 0 6px 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-2);
+  font: 500 14.5px/1 var(--f-text);
+  cursor: pointer;
+}
+.pos-order:hover {
+  color: var(--ink);
+}
+.pos-order:active {
+  background: var(--press);
+}
+.pos-results > .list {
+  margin-top: 4px;
+}
+
+/* Tag mit Tagessumme (Vorlage) */
+.pos-day-h {
+  margin: 18px 4px 8px;
+  font: inherit;
+}
+.pos-listbar + .pos-day .pos-day-h {
+  margin-top: 4px;
+}
+
+/* Unterzeile: Kennzeichen fließen hinter dem Text mit (brechen als Ganzes um) */
+.pos-tag {
+  white-space: nowrap;
+}
+.row .r-sub :is(.badge, .sigtag, .unsure-tag, .cat-tag) {
+  margin: 2px 0;
+  vertical-align: middle;
+}
+.pos-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  margin-top: 5px;
+}
+/* zweiter Satz im Helden (gespart, zählt nirgends) in eigener Zeile */
+.pos-sent-2 {
+  display: block;
+}
+/* „Nicht bevorzugt“ an der Zeile: graues Feld neben dem Namen (nie allein) */
+.pos-hl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ---- Tabelle (ab 1100 px) --------------------------------------------------------------------- */
+
+.pos-tcard {
+  margin-top: 4px;
+  padding: 2px 18px 4px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.pos-table {
+  font: 400 14px/1.35 var(--f-text);
+}
+.pos-table th {
+  height: 46px;
+  padding: 0 10px;
+  font: 500 13px/1 var(--f-text);
+}
+.pos-table th[aria-sort='ascending'],
+.pos-table th[aria-sort='descending'] {
+  color: var(--ink);
+}
+.pos-table .sort-btn {
+  min-height: var(--tap);
+  gap: 6px;
+  color: inherit;
+}
+.pos-table .sort-box {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.pos-table td {
+  padding: 12px 10px;
+  vertical-align: baseline;
+}
+.pos-row {
+  cursor: pointer;
+}
+.pos-row:hover .pos-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pos-row:active td {
+  background: var(--press);
+}
+.pos-link {
+  color: var(--ink);
+  font: 500 15px/1.3 var(--f-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+/* Bon-Text, wie er gedruckt ist: Helix Mono */
+.pos-rawtext {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font: 400 12px/1.4 var(--f-num);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.pos-table .pos-tags {
+  margin-top: 4px;
+}
+.pos-c-date {
+  width: 84px;
+  white-space: nowrap;
+}
+.pos-date {
+  display: block;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pos-c-date .sigtag {
+  margin-top: 5px;
+}
+.pos-c-merchant {
+  width: 15%;
+  color: var(--ink-2);
+}
+.pos-c-cat {
+  width: 200px;
+}
+.pos-cat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.pos-cat .dot {
+  flex: none;
+  margin-top: 0;
+  transform: translateY(0.5px);
+}
+.pos-cat-hl {
+  display: block;
+  margin-top: 5px;
+}
+.pos-cat-hl .hl-tag {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.pos-c-read {
+  width: 108px;
+}
+.pos-c-discount {
+  width: 76px;
+  color: var(--muted);
+  font: 400 13px/1.35 var(--f-num);
+  letter-spacing: -0.03em;
+}
+.pos-c-amount {
+  width: 110px;
+}
+.pos-amt {
+  display: block;
+  font: 500 14.5px/1.35 var(--f-num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.pos-instead {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font: 400 12px/1.35 var(--f-num);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* Summenzeile */
+.pos-table tfoot td {
+  padding: 14px 10px 12px;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 0;
+  font: 600 14px/1.3 var(--f-text);
+}
+.pos-table tfoot .pos-amt {
+  font-size: 16px;
+  font-weight: 700;
+}
+.pos-table tfoot .pos-c-discount {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.pos-foot-n {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Produkte und Händler: Balken unter dem Namen, Zahlen rechtsbündig */
+.pos-c-n {
+  width: 1%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pos-c-money {
+  color: var(--ink-2);
+  font: 400 13px/1.35 var(--f-num);
+  letter-spacing: -0.03em;
+}
+.pos-gtable .pos-c-cat .badge {
+  margin-left: 6px;
+}
+.pos-bar {
+  display: block;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.pos-bar.cat {
+  background: var(--cat-bg);
+}
+.pos-bar-none {
+  box-sizing: border-box;
+  border: 1px dashed var(--ink-2);
+  background: transparent;
+}
+
+/* ---- Breite Seite (ab 1100 px): Held links, Werkzeuge rechts, Tabelle darunter ------------------ */
+
+@media (min-width: 1100px) {
+  .view.pos-view {
+    max-width: calc(1200px + 2 * var(--gutter));
+    display: grid;
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 12px 24px;
+    align-items: start;
+  }
+  .pos-view > * {
+    grid-column: 1 / -1;
+  }
+  .pos-view > .pos-hero {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+  }
+  /* rechts neben dem Helden: Suche, Schnellabfragen, aktive Filter, unten Ansicht und Zahl */
+  .pos-view > .pos-tools {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pos-viewrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+  }
+  .pos-tcard {
+    margin-top: 6px;
+  }
+  .pos-searchbar {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  /* Chips brechen hier um statt zu scrollen */
+  .pos-tools .chips {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .pos-hero .hero-big {
+    font-size: max(36px, min(72px, calc(100cqi / (var(--n, 5) * 0.5 + 1.3))));
+  }
+  .pos-listbar {
+    margin: 10px 2px 0;
+  }
+}
+
+/* ---- Sheet: Filter, Ansicht und Sortierung (den Zeitraum ändert der Kopf) --------------------------- */
+
+.pos-amount-label {
+  color: var(--muted);
+  font: 500 13px/1.2 var(--f-text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pos-sheet .pos-seg {
+  display: grid;
+  width: 100%;
+}
+/* Gesundheit im Chip: Feld neben dem Namen; gewählt kehren sich Bevorzugt und Ignoriert mit um */
+.pos-chip-hl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.chip[aria-pressed='true'] .pos-chip-hl .hl-swatch {
+  --ink: currentColor;
+  --ink-2: currentColor;
+}
+.pos-amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pos-sheet .field-error {
+  margin-top: 8px;
+}
+
+/* Info-Sheet im Helden: Rechenweg, Hinweise, Schnellabfragen */
+.pos-info-p {
+  margin-top: 14px;
+}
+.pos-info-h {
+  margin: 20px 0 4px;
+  font: 700 18px/1.1 var(--f-display);
+}
+.pos-info-quick {
+  margin: 0;
+}
+.pos-info-quick > div {
+  padding: 9px 0;
+}
+.pos-info-quick > div + div {
+  border-top: 1px solid var(--line);
+}
+.pos-info-quick dt {
+  font: 600 15px/1.3 var(--f-text);
+}
+.pos-info-quick dd {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font: 400 14px/1.4 var(--f-text);
+}

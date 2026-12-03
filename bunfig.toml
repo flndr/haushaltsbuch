@@ -1,0 +1,3 @@
+[test]
+# Testumgebung (Mock, eigener Datenordner), bevor eine Testdatei config.ts lädt – siehe server/test-env.ts.
+preload = ["./server/test-env.ts"]

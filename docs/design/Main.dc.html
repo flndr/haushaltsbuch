@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Workflow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1840px; height: 440px; box-sizing: border-box; padding: 40px 48px; background: #F4F5F1; color: #15171A; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 24px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 700; letter-spacing: -0.02em">Zettelkasse – vom Foto zur Auswertung</h1>
+<p style="margin: 0; font-size: 15px; color: #565C66">Läuft lokal auf deinem Rechner · Upload vom Smartphone im Heimnetz</p>
+</div>
+<div style="display: flex; align-items: stretch; gap: 12px; flex-grow: 1">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+<div style="flex: 1 1 0; background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; background: #15171A; color: #FFFFFF; border-radius: 6px; padding: 3px 8px">{{s.n}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #565C66">{{s.where}}</span>
+</div>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 600; letter-spacing: -0.01em">{{s.title}}</h2>
+<p style="margin: 0; font-size: 14.5px; line-height: 1.5; color: #3B4048">{{s.text}}</p>
+</div>
+<sc-if value="{{s.arrow}}" hint-placeholder-val="{{ true }}">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#8A9099" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="align-self: center; flex: none"><path d="M7 4l6 6-6 6"/></svg>
+</sc-if>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; background: #FFF4D6; border-radius: 12px; padding: 14px 18px; font-size: 14.5px; color: #5C3D00">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#8A5A00" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 3l8 14H2z"/><path d="M10 8v4M10 14.5v.5"/></svg>
+<span><strong style="font-weight: 600">Nebenzweig „Unklassifiziert“:</strong> Positionen, bei denen das Modell unsicher ist (z. B. Abkürzungen wie <span style="font-family: 'JetBrains Mono', monospace">KNOBL.BAG 2ST</span>), landen nicht in „Sonstiges“, sondern in einer Prüfliste. Deine manuelle Zuordnung wird als Regel gemerkt und beim nächsten Bon automatisch angewendet.</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1840,"height":440}}'>
+class Component extends DCLogic {
+renderVals() {
+const steps = [
+{ n: '01', where: 'Smartphone', title: 'Fotografieren & hochladen', text: 'Beliebig viele Fotos auf einmal aufnehmen oder aus der Galerie wählen. Der Upload läuft im Hintergrund.' },
+{ n: '02', where: 'Server · Queue', title: 'Einreihen', text: 'Jedes Foto wird ein Job in der Warteschlange. Ein Worker arbeitet sie nacheinander ab – auch nach einem Neustart.' },
+{ n: '03', where: 'Vision-Modell', title: 'Lesen', text: 'Das Modell liest Händler, Datum, Summe und jede einzelne Position mit Preis als strukturierte Daten aus.' },
+{ n: '04', where: 'Modell + Regeln', title: 'Klassifizieren', text: 'Jede Position bekommt eine Kategorie: Obst & Gemüse, Backwaren, Getränke … Unsicheres bleibt unklassifiziert.' },
+{ n: '05', where: 'Dashboard', title: 'Auswerten', text: 'Ausgaben pro Monat oder frei gewähltem Zeitraum, aufgeschlüsselt nach Kategorie, Händler und Produkt.' }
+];
+return { steps: steps.map((s, i) => ({ ...s, arrow: i < steps.length - 1 })) };
+}
+}
+</script>
+</body>
+</html>

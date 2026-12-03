@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#565C66}a:hover{color:#15171A}
+.hatch{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 6px)}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #F4F5F1; color: #15171A; font-family: Inter, system-ui, sans-serif">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E1E4DD">
+<div style="max-width: 1280px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -0.02em">Zettelkasse</span>
+<nav style="display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 14.5px; flex-grow: 1">
+<a href="Dashboard.dc.html" style="padding: 12px 0; color: #15171A; font-weight: 600; text-decoration: none; border-bottom: 2px solid #15171A">Auswertung</a>
+<a href="Beleg.dc.html" style="padding: 12px 0; text-decoration: none">Bons</a>
+<a href="Review.dc.html" style="padding: 12px 0; text-decoration: none">Prüfen · 4</a>
+<a href="Queue.dc.html" style="padding: 12px 0; text-decoration: none">Warteschlange</a>
+<a href="#" style="padding: 12px 0; text-decoration: none">Einstellungen</a>
+</nav>
+<a href="Upload.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: #15171A; color: #FFFFFF; font-size: 14.5px; font-weight: 600; text-decoration: none">Bons hochladen</a>
+</div>
+</header>
+<main style="max-width: 1280px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #565C66">ZEITRAUM</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">{{monthLong}}</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<div style="display: flex; background: #E6E9E2; border-radius: 10px; padding: 3px">
+<button style="min-height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #15171A; cursor: pointer">Monat</button>
+<button style="min-height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: none; font: 500 14px Inter, sans-serif; color: #3B4048; cursor: pointer">Quartal</button>
+<button style="min-height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: none; font: 500 14px Inter, sans-serif; color: #3B4048; cursor: pointer">Jahr</button>
+<button style="min-height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: none; font: 500 14px Inter, sans-serif; color: #3B4048; cursor: pointer">Frei wählen</button>
+</div>
+<span style="display: flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #C9CDD3; border-radius: 10px; background: #FFFFFF; font-family: 'JetBrains Mono', monospace; font-size: 13.5px">{{range}}</span>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13.5px; color: #565C66">Ausgaben gesamt</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">{{total}}</span>
+<span style="font-size: 13.5px; color: #3B4048">{{delta}}</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13.5px; color: #565C66">Kassenzettel</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">{{bons}}</span>
+<span style="font-size: 13.5px; color: #3B4048">Ø {{avg}} pro Bon</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13.5px; color: #565C66">Größte Kategorie</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3">{{topName}}</span>
+<span style="font-size: 13.5px; color: #3B4048">{{topAmount}} · {{topShare}}</span>
+</div>
+<div style="background: #FFF4D6; border: 1px solid #EBD9A6; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 6px; color: #5C3D00">
+<span style="font-size: 13.5px; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l8 14H2z"/><path d="M10 8v4M10 14.5v.5"/></svg>Unklassifiziert</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">{{unk}}</span>
+<a href="Review.dc.html" style="font-size: 13.5px; font-weight: 600; color: #5C3D00; padding: 6px 0">Jetzt zuordnen</a>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 3 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600">Ausgaben pro Monat nach Kategorie</h2>
+<span style="font-size: 13px; color: #565C66">Monat anklicken, um ihn auszuwählen</span>
+</div>
+<div style="overflow-x: auto">
+<div style="display: flex; align-items: flex-end; justify-content: space-around; gap: 12px; min-width: 460px; height: 290px; border-bottom: 1px solid #C9CDD3; padding: 0 8px">
+<sc-for list="{{months}}" as="m" hint-placeholder-count="6">
+<button onClick="{{ m.pick }}" aria-label="{{m.aria}}" aria-pressed="{{m.pressed}}" style="border: none; background: none; padding: 0 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: {{m.opacity}}; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: {{m.weight}}; color: #15171A">
+<span>{{m.totalShort}}</span>
+<span style="display: flex; flex-direction: column-reverse; gap: 2px; width: 48px">
+<sc-for list="{{m.segs}}" as="s" hint-placeholder-count="8">
+<span title="{{s.tip}}" class="{{s.cls}}" style="display: block; height: {{s.h}}; background-color: {{s.color}}; border-radius: {{s.radius}}"></span>
+</sc-for>
+</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-around; gap: 12px; min-width: 460px; padding: 8px 8px 0; font-size: 13px; color: #3B4048">
+<sc-for list="{{months}}" as="m" hint-placeholder-count="6">
+<span style="width: 68px; text-align: center; font-weight: {{m.weight}}">{{m.short}}</span>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: #3B4048">
+<sc-for list="{{legend}}" as="c" hint-placeholder-count="8">
+<span style="display: flex; align-items: center; gap: 7px"><span aria-hidden="true" class="{{c.cls}}" style="width: 12px; height: 12px; border-radius: 3px; background-color: {{c.color}}"></span>{{c.name}}</span>
+</sc-for>
+</div>
+</section>
+<section style="flex: 2 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600">Kategorien im {{monthLong}}</h2>
+<div style="display: flex; flex-direction: column; gap: 13px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<div title="{{r.tip}}" style="display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px">
+<span style="font-weight: 500">{{r.name}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px"><span style="color: #565C66">{{r.share}}</span>&nbsp;&nbsp;{{r.amount}}</span>
+</div>
+<div style="height: 10px; background: #EEF0EB; border-radius: 4px"><div class="{{r.cls}}" style="width: {{r.w}}; height: 100%; border-radius: 4px; background-color: {{r.color}}"></div></div>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600">Häufigste Produkte · letzte 6 Monate</h2>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 14px">
+<thead><tr style="text-align: left; color: #565C66; font-size: 12.5px">
+<th style="font-weight: 500; padding: 8px 8px 8px 0">Produkt</th><th style="font-weight: 500; padding: 8px">Kategorie</th><th style="font-weight: 500; padding: 8px; text-align: right">Käufe</th><th style="font-weight: 500; padding: 8px 0 8px 8px; text-align: right">Summe</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{products}}" as="p" hint-placeholder-count="6">
+<tr style="border-top: 1px solid #E1E4DD">
+<td style="padding: 11px 8px 11px 0; font-weight: 500">{{p.name}}</td>
+<td style="padding: 11px 8px; white-space: nowrap"><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: {{p.color}}; margin-right: 7px"></span>{{p.cat}}</td>
+<td style="padding: 11px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 13px">{{p.n}}</td>
+<td style="padding: 11px 0 11px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 13px; white-space: nowrap">{{p.sum}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+<section style="flex: 1 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0 0 6px; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600">Zuletzt eingescannt</h2>
+<sc-for list="{{receipts}}" as="b" hint-placeholder-count="5">
+<a href="Beleg.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid #E1E4DD; text-decoration: none; color: #15171A">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #565C66; flex: none; width: 48px">{{b.date}}</span>
+<span style="flex-grow: 1; min-width: 0; font-size: 14.5px; font-weight: 500">{{b.shop}}<span style="font-weight: 400; color: #565C66"> · {{b.items}}</span></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13.5px; flex: none">{{b.sum}}</span>
+</a>
+</sc-for>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+const sel = (this.state && this.state.sel) ?? 5;
+const eur = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const pct = (n) => Math.round(n * 100) + ' %';
+const cats = [
+{ name: 'Obst & Gemüse', color: '#257DE0', cls: '' },
+{ name: 'Fleisch & Fisch', color: '#F47230', cls: '' },
+{ name: 'Milchprodukte', color: '#00B894', cls: '' },
+{ name: 'Backwaren', color: '#F2A600', cls: '' },
+{ name: 'Süßes & Snacks', color: '#EE7FAC', cls: '' },
+{ name: 'Getränke', color: '#008A17', cls: '' },
+{ name: 'Haushalt & Drogerie', color: '#6A4CE2', cls: '' },
+{ name: 'Unklassifiziert', color: '#7D838C', cls: 'hatch' }
+];
+const data = [
+{ short: 'Jun', long: 'Juni 2026', range: '01.06. – 30.06.2026', bons: 14, v: [92.4, 78.1, 61.3, 38.2, 34.0, 45.5, 52.9, 12.1] },
+{ short: 'Jul', long: 'Juli 2026', range: '01.07. – 31.07.2026', bons: 13, v: [104.2, 71.6, 58.4, 41.0, 29.3, 62.8, 37.5, 9.4] },
+{ short: 'Aug', long: 'August 2026', range: '01.08. – 31.08.2026', bons: 15, v: [98.7, 84.3, 63.1, 36.6, 41.2, 58.0, 44.9, 15.3] },
+{ short: 'Sep', long: 'September 2026', range: '01.09. – 30.09.2026', bons: 13, v: [88.5, 69.9, 66.2, 43.4, 37.8, 41.1, 58.6, 11.0] },
+{ short: 'Okt', long: 'Oktober 2026', range: '01.10. – 31.10.2026', bons: 16, v: [95.3, 92.0, 70.4, 47.7, 45.1, 39.6, 49.2, 18.5] },
+{ short: 'Nov', long: 'November 2026', range: '01.11. – 28.11.2026', bons: 15, v: [101.6, 83.2, 64.5, 44.1, 52.3, 36.4, 41.8, 7.73] }
+];
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const months = data.map((d, i) => {
+const t = sum(d.v);
+return {
+short: d.short,
+totalShort: Math.round(t) + ' €',
+aria: d.long + ': ' + eur(t),
+pressed: i === sel ? 'true' : 'false',
+opacity: i === sel ? '1' : '0.5',
+weight: i === sel ? '600' : '400',
+pick: () => this.setState({ sel: i }),
+segs: d.v.map((v, k) => ({
+h: Math.max(3, Math.round(v * 0.5)) + 'px',
+color: cats[k].color, cls: cats[k].cls,
+radius: k === d.v.length - 1 ? '4px 4px 0 0' : '0',
+tip: cats[k].name + ' · ' + d.short + ': ' + eur(v)
+}))
+};
+});
+const cur = data[sel];
+const total = sum(cur.v);
+const prev = sel > 0 ? sum(data[sel - 1].v) : null;
+let delta = 'Erster erfasster Monat';
+if (prev !== null) {
+const d = (total - prev) / prev;
+delta = (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d * 100).toFixed(1).replace('.', ',') + ' % ggü. ' + data[sel - 1].short;
+}
+const ranked = cur.v.map((v, k) => ({ v, k })).sort((a, b) => b.v - a.v);
+const max = ranked[0].v;
+const rows = ranked.map((r) => ({
+name: cats[r.k].name, color: cats[r.k].color, cls: cats[r.k].cls,
+amount: eur(r.v), share: pct(r.v / total),
+w: Math.max(2, (r.v / max) * 100).toFixed(1) + '%',
+tip: cats[r.k].name + ': ' + eur(r.v) + ' (' + pct(r.v / total) + ')'
+}));
+return {
+months, rows, legend: cats,
+monthLong: cur.long, range: cur.range,
+total: eur(total), delta,
+bons: cur.bons, avg: eur(total / cur.bons),
+topName: cats[ranked[0].k].name, topAmount: eur(ranked[0].v), topShare: pct(ranked[0].v / total) + ' der Ausgaben',
+unk: eur(cur.v[7]),
+products: [
+{ name: 'Bio-Bananen', cat: 'Obst & Gemüse', color: '#257DE0', n: 31, sum: '54,20 €' },
+{ name: 'H-Milch 3,5 %', cat: 'Milchprodukte', color: '#00B894', n: 28, sum: '32,20 €' },
+{ name: 'Vollkornbrot', cat: 'Backwaren', color: '#F2A600', n: 22, sum: '50,38 €' },
+{ name: 'Mineralwasser 6×', cat: 'Getränke', color: '#008A17', n: 19, sum: '55,86 €' },
+{ name: 'Hähnchenbrustfilet', cat: 'Fleisch & Fisch', color: '#F47230', n: 14, sum: '76,86 €' },
+{ name: 'Zartbitterschokolade', cat: 'Süßes & Snacks', color: '#EE7FAC', n: 12, sum: '15,48 €' }
+],
+receipts: [
+{ date: '24.11.', shop: 'REWE', items: '10 Positionen', sum: '23,91 €' },
+{ date: '22.11.', shop: 'dm', items: '9 Positionen, 3 unklar', sum: '31,40 €' },
+{ date: '22.11.', shop: 'Bäckerei', items: '4 Positionen', sum: '8,65 €' },
+{ date: '19.11.', shop: 'Aldi', items: '17 Positionen', sum: '42,18 €' },
+{ date: '15.11.', shop: 'Wochenmarkt', items: '6 Positionen', sum: '19,50 €' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,2084 @@
+/* Bereich Übersicht im Stil Richtung C (docs/DESIGN.md „Bereich Übersicht“): Übersicht (pages/Dashboard.tsx),
+   Gesundheit (pages/Gesundheit.tsx), Prognosen (pages/Prognosen.tsx), dazu uebersicht-ui.tsx (ov-*),
+   health-trend.tsx (Verlauf, ht-*) und forecast-ui.tsx (fc-*). Der Zeitraum steht im Kopf (nav.tsx, base.css).
+   Bausteine (Held, Sheet, Kacheln, Liste, Aufklapper, Chips …) kommen aus base.css; hier steht nur, was
+   diese Seiten zusätzlich brauchen. Bunt sind nur Kategorien, Amber nur „braucht dich“, gestrichelt heißt
+   unsicher. */
+
+/* ==== Aufbau ============================================================================================= */
+
+/* Kopf: Held, darunter (ab 1000 px daneben) die Aufgabe und kompakte Zeilen */
+.ov-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ov-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ov-side:empty {
+  display: none;
+}
+.ov-hero {
+  display: flex;
+  flex-direction: column;
+}
+.ov-hero .hero-sent .badge {
+  vertical-align: 1px;
+}
+/* Held ohne Zahl (z. B. „Im November noch nichts eingestuft“) */
+.ov-hero-title {
+  margin: 6px 0 0;
+  font: 700 34px/1.05 var(--f-display);
+}
+.ov-hero-title + .hero-sent {
+  margin-top: 10px;
+}
+@media (min-width: 1000px) {
+  .ov-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ov-top > .ov-hero:only-child {
+    grid-column: 1 / -1;
+  }
+  .ov-hero {
+    min-height: 260px;
+    padding: 20px 26px 26px;
+  }
+  .ov-hero .hero-big {
+    margin-top: auto;
+    font-size: max(36px, min(128px, calc(100cqi / (var(--n, 5) * 0.5 + 1.3))));
+  }
+  .ov-hero .hero-sent {
+    font-size: 17px;
+  }
+  .ov-dash .ov-side > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* Zwei Spalten ab 1000 px (Gesundheit, Prognosen); am Handy untereinander */
+.ov-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ov-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+@media (min-width: 1000px) {
+  .ov-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 0 28px;
+    align-items: start;
+  }
+}
+
+/* Zeichen-Erklärungen und Notizen in Info-Sheets und Aufklappern */
+.ov-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font: 400 14.5px/1.4 var(--f-text);
+}
+.ov-keys li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.ov-keys li > :first-child {
+  flex: none;
+}
+.ov-acc-note {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font: 400 13px/1.4 var(--f-text);
+}
+.ov-info-sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ov-info-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ov-info-dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ov-info-note {
+  margin-top: 14px;
+}
+.ov-done {
+  margin: 0 2px;
+  color: var(--ink-2);
+  font: 400 13.5px/1.4 var(--f-text);
+}
+
+/* ==== Übersicht ========================================================================================== */
+
+/* Reihenfolge am Handy wie in der Vorlage: Held, Aufgabe, Monatsverlauf und Diagramm der Prognosen, Kategorien,
+   Gesundheit und Prognosen, Mehr. Ab 1000 px stehen Aufgabe und die zwei Zeilen rechts neben dem Helden. */
+@media (max-width: 999px) {
+  .ov-dash .ov-top,
+  .ov-dash .ov-side {
+    display: contents;
+  }
+  .ov-dash > *,
+  .ov-dash .ov-side > * {
+    order: 2;
+  }
+  .ov-dash .ov-hero {
+    order: 0;
+  }
+  .ov-dash .ov-side > .act,
+  .ov-dash .ov-side > .empty {
+    order: 1;
+  }
+  .ov-dash > .ov-cats {
+    order: 3;
+  }
+  .ov-dash .ov-side > .ov-teaser {
+    order: 4;
+  }
+  .ov-dash .ov-side > .ov-teaser:is(:first-child, :not(.ov-teaser) + .ov-teaser) {
+    margin-top: 16px;
+  }
+  .ov-dash > .ov-more {
+    order: 5;
+  }
+}
+/* Vergleich im Helden (Vormonat bzw. Vorjahr) in einer eigenen Zeile */
+.ov-hero-cmp {
+  display: block;
+  margin-top: 2px;
+}
+
+/* Kompakte Zeile, die zu einer eigenen Seite führt (Gesundheit, Prognosen) */
+.ov-teaser {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 14px 10px 14px 16px;
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ov-teaser:hover,
+.ov-teaser:active {
+  background: var(--press);
+}
+.ov-teaser-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ov-teaser-lbl {
+  color: var(--muted);
+  font: 500 13.5px/1 var(--f-text);
+}
+.ov-teaser-val {
+  font: 700 30px/0.95 var(--f-display);
+}
+.ov-teaser-val small {
+  margin-left: 6px;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--f-text);
+}
+.ov-teaser-sub {
+  color: var(--muted);
+  font: 400 12.5px/1.3 var(--f-text);
+}
+.ov-teaser-fig {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+}
+.ov-teaser > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* Verlauf „bevorzugt“ als kleine Säulen (die laufende Woche in Tinte, unsicher heller getönt) */
+.ov-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 36px;
+}
+.ov-spark i {
+  display: block;
+  width: 9px;
+  height: var(--h, 3px);
+  border-radius: 3px 3px 1px 1px;
+  background: var(--line-2);
+}
+.ov-spark i.is-now {
+  background: var(--ink);
+}
+.ov-spark i.is-uncertain {
+  background: color-mix(in srgb, var(--line-2) 45%, var(--card));
+}
+.ov-spark i.is-none {
+  height: 3px;
+}
+
+/* Hochrechnung als schmaler Balken: bisher Tinte, bis zur Hochrechnung hellere Tönung der Tinte, Spanne grau */
+.ov-pbar {
+  position: relative;
+  display: block;
+  width: 76px;
+  height: 10px;
+  margin-bottom: 8px;
+  border-radius: 5px;
+  background: var(--card-2);
+}
+.ov-pbar-band,
+.ov-pbar-proj,
+.ov-pbar-spent {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+}
+.ov-pbar-band {
+  background: var(--line-2);
+}
+.ov-pbar-proj {
+  left: 0;
+  background: color-mix(in srgb, var(--ink) 40%, var(--card));
+}
+.ov-pbar-spent {
+  left: 0;
+  background: var(--ink);
+}
+
+/* Kategorien: am Desktop zwei Reihen zu sechs */
+@media (min-width: 1000px) {
+  .ov-cats .tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .ov-cats .tile {
+    min-height: 112px;
+  }
+}
+
+/* „Mehr“: am Handy Aufklapper, am Desktop drei Karten nebeneinander; darunter Links */
+.ov-more .acc .more-btn {
+  margin: 4px 0 0;
+}
+.ov-more-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.ov-more-card {
+  padding: 14px 16px 12px;
+}
+.ov-more-card .list {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.ov-more-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.ov-more-head h3 {
+  margin: 0;
+  font: 700 20px/1.1 var(--f-display);
+}
+.ov-more-head span {
+  color: var(--muted);
+  font: 400 13px/1.2 var(--f-text);
+}
+a.more-btn {
+  text-decoration: none;
+}
+.ov-rsub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.ov-links {
+  display: grid;
+  padding: 0 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.ov-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ov-link + .ov-link {
+  border-top: 1px solid var(--line);
+}
+.ov-link > .icon {
+  color: var(--muted);
+}
+.ov-link span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font: 500 16px/1.2 var(--f-text);
+}
+.ov-link small {
+  color: var(--muted);
+  font: 400 12.5px/1.3 var(--f-text);
+}
+@media (min-width: 1000px) {
+  .ov-links {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    column-gap: 28px;
+  }
+  .ov-link + .ov-link {
+    border-top: 0;
+  }
+}
+
+/* Diagramme: Monatsverlauf und, solange der Zeitraum heute enthält, das Diagramm der Prognosen (ProjectionChart
+   aus forecast-ui.tsx, Klassen fc-c-*); ab 1000 px nebeneinander, gleich hoch */
+.ov-charts {
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 1000px) {
+  .ov-charts {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ov-charts > .sec > .card {
+    flex: 1;
+  }
+  /* Köpfe gleich hoch (rechts steht der Link „Prognosen“ mit 44 px), damit die Karten oben bündig sind */
+  .ov-charts .sec-h {
+    min-height: var(--tap);
+  }
+}
+
+/* Monatsverlauf: je Monat eine Säule in Tinte (beim einzelnen Monat dessen Name als Pille in Tinte), die Hochrechnung des
+   laufenden Monats als hellere Tönung derselben Farbe darüber (in Balken nie gestrichelt), der Schnitt als Linie.
+   Jede Spalte (Säule und Name) ist ein Knopf und wählt den Monat. */
+.ov-mc {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 6px;
+}
+.ov-mc-keys {
+  margin: 0 0 12px;
+}
+.ov-key {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+.ov-key-proj {
+  background: color-mix(in srgb, var(--ink) 22%, var(--card));
+}
+.ov-key-line {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.ov-mc-note {
+  color: var(--muted);
+}
+.ov-mc-box {
+  margin-top: auto;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ov-mc-box::-webkit-scrollbar {
+  display: none;
+}
+.ov-mc-plot {
+  --lbl-h: 34px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  align-items: end;
+}
+/* Grundlinie über die ganze Breite, unter den Säulen */
+.ov-mc-plot::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--lbl-h) - 1.5px);
+  height: 1.5px;
+  background: var(--line-2);
+  pointer-events: none;
+}
+.ov-mc-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+button.ov-mc-col {
+  cursor: pointer;
+}
+button.ov-mc-col:hover,
+button.ov-mc-col:active {
+  background: var(--press);
+}
+.ov-mc-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: calc(var(--h) + 22px);
+}
+.ov-mc-bar,
+.ov-mc .fc-mseg-proj {
+  display: block;
+  flex: none;
+  width: min(72%, 40px);
+  border-radius: 4px 4px 1px 1px;
+}
+.ov-mc-bar {
+  background: var(--ink);
+}
+.ov-mc-bar.is-capped {
+  border-top-left-radius: 1px;
+  border-top-right-radius: 1px;
+}
+.ov-mc .fc-mseg-proj {
+  margin-bottom: 1.5px;
+}
+.is-roomy .ov-mc-bar,
+.is-roomy .fc-mseg-proj {
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+.is-roomy .ov-mc-bar.is-capped {
+  border-top-left-radius: 1px;
+  border-top-right-radius: 1px;
+}
+/* Betrag über der Säule (nur bei breiten Spalten), mit Fläche dahinter, damit die Linie des Schnitts ihn nicht kreuzt */
+.ov-mc-val {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 3px;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--muted);
+  font: 600 11px/1 var(--f-text);
+  white-space: nowrap;
+}
+button.ov-mc-col:is(:hover, :active) .ov-mc-val {
+  background: var(--press);
+}
+.ov-mc-col:is(.is-sel, .is-now) .ov-mc-val {
+  color: var(--ink);
+  font-weight: 700;
+}
+.ov-mc-lbl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  height: var(--lbl-h);
+  padding-top: 6px;
+}
+.ov-mc-m {
+  color: var(--muted);
+  font: 500 11.5px/1.2 var(--f-text);
+  white-space: nowrap;
+}
+.is-roomy .ov-mc-m {
+  font-size: 13px;
+}
+.ov-mc-col.is-now .ov-mc-m {
+  color: var(--ink);
+  font-weight: 700;
+}
+.ov-mc-col.is-sel .ov-mc-m {
+  margin-top: -2px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+/* Jahr unter dem ersten Monat und unter jedem Januar, bündig mit der Spalte (darf in die nächste hineinreichen) */
+.ov-mc-y {
+  align-self: flex-start;
+  padding-left: 2px;
+  color: var(--muted);
+  font: 400 10.5px/1.2 var(--f-text);
+  white-space: nowrap;
+}
+.is-roomy .ov-mc-y {
+  align-self: center;
+  padding-left: 0;
+}
+/* angeschnittener Monat (eigener Zeitraum): seine Tage im Zeitraum statt des Jahrs */
+.ov-mc-days {
+  color: var(--ink-2);
+}
+.ov-mc-avg {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--card);
+  pointer-events: none;
+}
+
+/* Hochrechnung des laufenden Monats als Aufsatz (ProjectionCap): hellere Tönung der Tinte, in Balken nie gestrichelt */
+.fc-mseg-proj {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 22%, var(--card));
+}
+.ov-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font: 400 12.5px/1.3 var(--f-text);
+}
+.ov-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Zeile einer Spalte auf der Seite Gesundheit (Monate): Name als Pille, gewählt in Tinte */
+.ov-hcollabel {
+  align-self: center;
+  min-width: 40px;
+  padding: 4px 8px;
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font: 500 13px/1 var(--f-text);
+  text-align: center;
+}
+.ov-hcol.is-sel .ov-hcolval {
+  color: var(--ink);
+  font-weight: 700;
+}
+.ov-hcol.is-sel .ov-hcollabel {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+/* ==== Gesundheit ========================================================================================= */
+
+/* Balken im Helden mit den zwei Anteilen darunter */
+.ov-hbar {
+  margin-top: 18px;
+}
+.ov-hbar .hl-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.ov-hbar-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+  color: var(--ink-2);
+  font: 400 13px/1.3 var(--f-text);
+}
+.ov-hbar-keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Aufteilung: Bevorzugt, Nicht bevorzugt, Ignoriert, offen – je eine Zeile mit Muster */
+.ov-hrow {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto 18px;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 60px;
+  margin-inline: -14px;
+  padding: 10px 10px 10px 14px;
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ov-hrow:hover,
+.ov-hrow:active {
+  background: var(--press);
+}
+.ov-hrow-name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font: 500 15.5px/1.25 var(--f-text);
+}
+.ov-hrow-name small {
+  color: var(--muted);
+  font: 400 12.5px/1.35 var(--f-text);
+}
+.ov-hrow-amt {
+  font: 500 14px/1.3 var(--f-num);
+  letter-spacing: -0.03em;
+  text-align: right;
+  white-space: nowrap;
+}
+.ov-hrow-amt b {
+  display: block;
+  margin-bottom: 2px;
+  font: 700 21px/1 var(--f-display);
+  letter-spacing: 0;
+}
+.ov-hrow > .icon {
+  color: var(--muted);
+}
+.ov-hrow-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 2px;
+}
+.ov-hrow-cats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ov-hrow-cats .dot {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+}
+
+/* Je Monat: 100-%-Säulen, oben der Anteil „nicht bevorzugt“ in Grau, darunter „bevorzugt“ in Tinte */
+.ov-hcols {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.ov-hcol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ov-hcolbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 6px 3px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ov-hcolbtn:hover {
+  background: var(--press);
+}
+.ov-hcolval {
+  color: var(--muted);
+  font: 500 12px/1 var(--f-num);
+  letter-spacing: -0.03em;
+}
+.ov-hstack {
+  width: 100%;
+  max-width: 36px;
+  height: var(--h);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 6px 6px 2px 2px;
+}
+.ov-hstack > span {
+  display: block;
+}
+.ov-hstack.is-empty {
+  background: var(--card-2);
+}
+
+/* Nach Kategorie */
+.ov-insight {
+  margin: 0 2px 2px;
+  color: var(--ink-2);
+  font: 400 14.5px/1.45 var(--f-text);
+}
+.ov-insight b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ov-catrow {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-areas: 'dot name amt' '. bar bar' '. pct pct';
+  align-items: center;
+  gap: 6px 11px;
+  margin-inline: -14px;
+  padding: 12px 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ov-catrow:hover,
+.ov-catrow:active {
+  background: var(--press);
+}
+.ov-catrow .dot {
+  grid-area: dot;
+  margin: 0;
+}
+.ov-catrow-name {
+  grid-area: name;
+  min-width: 0;
+  font: 400 15px/1.3 var(--f-text);
+}
+.ov-catrow-amt {
+  grid-area: amt;
+  font: 500 14px/1.3 var(--f-num);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.ov-catrow .hl-bar {
+  grid-area: bar;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.ov-catrow-pct {
+  grid-area: pct;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font: 400 12.5px/1.3 var(--f-text);
+}
+
+/* Am meisten nicht bevorzugt */
+.ov-nprow {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 10px;
+  padding: 12px 0;
+}
+.ov-np-rank {
+  color: var(--muted);
+  font: 700 18px/1.2 var(--f-display);
+}
+.ov-np-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.ov-np-name {
+  color: var(--ink);
+  font: 500 15.5px/1.3 var(--f-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ov-np-name:hover {
+  text-decoration: underline;
+}
+.ov-np-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font: 400 12.5px/1.35 var(--f-text);
+}
+.ov-np-meta .dot {
+  flex: none;
+  margin: 0;
+}
+.ov-np-amt {
+  padding-top: 2px;
+  font: 500 14px/1.3 var(--f-num);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* Nachtragen (HealthFillCard aus health-ui.tsx) als Karte */
+.ov-fill:empty {
+  display: none;
+}
+.ov-fill .hl-fill {
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.ov-fill .hl-fill > .section-title {
+  margin: 0;
+  font: 700 20px/1.15 var(--f-display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* „So wird eingestuft“ (Info-Sheet) */
+.ov-deflist {
+  margin: 0 0 14px;
+}
+.ov-deflist > div {
+  padding: 10px 0;
+}
+.ov-deflist > div + div {
+  border-top: 1px solid var(--line);
+}
+.ov-deflist dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 15px/1.3 var(--f-text);
+}
+.ov-deflist dd {
+  margin: 4px 0 0 22px;
+  color: var(--ink-2);
+  font: 400 14px/1.45 var(--f-text);
+}
+
+/* ---- Verlauf (health-trend.tsx): Säulen = Anteil „nicht bevorzugt“ in Grau (--hl-not), die jüngste in
+   Tinte, unsicher (wenig eingestuft) heller getönt, Linien = Schnitt der zwei Vergleichszeiträume ---------- */
+.ht-sec {
+  transition: opacity 0.15s;
+}
+.ht-sec.is-stale {
+  opacity: 0.55;
+}
+.ht-loading {
+  min-height: 260px;
+}
+.ht-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 16px 10px;
+}
+.ht-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ht-verdict p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ht-verdict b {
+  font: 600 16px/1.25 var(--f-text);
+}
+.ht-verdict p > span {
+  color: var(--ink-2);
+  font: 400 13.5px/1.4 var(--f-text);
+}
+.ht-arrow {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: var(--bw) solid var(--ink);
+  border-radius: 50%;
+}
+.ht-arrow-none {
+  border-style: dashed;
+}
+.ht-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ht-chart {
+  --plot: 120px;
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  grid-template-areas: 'y area' '. x' '. win';
+  padding-top: 20px; /* Platz für den Wert über der höchsten Säule */
+  font: 500 11px/1 var(--f-text);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 900px) {
+  .ht-chart {
+    --plot: 150px;
+  }
+}
+.ht-yaxis {
+  grid-area: y;
+  position: relative;
+  height: var(--plot);
+}
+.ht-yaxis span {
+  position: absolute;
+  right: 7px;
+  transform: translateY(50%);
+  color: var(--muted);
+  line-height: 1;
+  white-space: nowrap;
+}
+.ht-area {
+  grid-area: area;
+  position: relative;
+  height: var(--plot);
+  border-bottom: 1.5px solid var(--line-2);
+}
+.ht-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+}
+.ht-cols {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  grid-template-rows: 100%;
+}
+.ht-col {
+  grid-row: 1;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 6px 6px 0 0;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+a.ht-col:hover,
+.ht-col.is-picked {
+  background: var(--press);
+}
+.ht-bar {
+  display: block;
+  width: min(64%, 24px);
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--hl-not);
+}
+.ht-col.is-last .ht-bar {
+  background: var(--ink);
+}
+/* unsicher (wenig eingestuft): hellere Tönung, auch in der jüngsten Säule; dazu „unsicher“ in den Angaben */
+.ht-col.is-uncertain .ht-bar {
+  background: color-mix(in srgb, var(--hl-not) 45%, var(--card));
+}
+.ht-val {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  display: none;
+  padding: 0 3px;
+  border-radius: 4px;
+  transform: translate(-50%, -4px);
+  background: var(--card);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ht-col.is-first .ht-val {
+  left: 0;
+  transform: translateY(-4px);
+}
+.ht-col.is-end .ht-val {
+  left: auto;
+  right: 0;
+  transform: translateY(-4px);
+}
+.ht-col.is-picked .ht-val {
+  background: var(--press);
+}
+.ht-col.is-active .ht-val,
+.ht-col.is-clipped .ht-val {
+  display: block;
+}
+.ht-col.is-clipped:not(.is-active) .ht-val {
+  color: var(--muted);
+  font-weight: 400;
+}
+.ht-before {
+  grid-row: 1;
+  align-self: center;
+  padding: 0 4px;
+  color: var(--muted);
+  line-height: 1.3;
+  text-align: center;
+}
+.ht-avg {
+  grid-row: 1;
+  align-self: end;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.ht-avg::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+.ht-avg-previous::before {
+  background: var(--ink-2);
+}
+.ht-x,
+.ht-windows {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.ht-x {
+  grid-area: x;
+  padding-top: 6px;
+}
+.ht-xlabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ink-2);
+  line-height: 1.3;
+}
+.ht-xday {
+  padding: 1px 4px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+.ht-xlabel.is-active .ht-xday {
+  color: var(--ink);
+  font-weight: 700;
+}
+.ht-xlabel.is-last .ht-xday {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+.ht-xmonth {
+  min-height: 1.3em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ht-windows {
+  grid-area: win;
+  margin-top: 8px;
+}
+.ht-window {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 2px;
+  padding-top: 4px;
+  border-top: var(--bw) solid var(--ink);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.ht-window-word {
+  font-weight: 400;
+}
+.ht-window-previous {
+  border-top-color: var(--ink-2);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.ht-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 92px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font: 400 13.5px/1.4 var(--f-text);
+}
+.ht-readout p {
+  margin: 0;
+}
+.ht-readout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 15px;
+}
+.ht-readout-tag {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ht-readout-line {
+  color: var(--ink-2);
+}
+.ht-readout-pct {
+  color: var(--ink);
+  font-size: 15px;
+}
+.ht-readout-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.ht-readout-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--tap);
+  color: var(--ink);
+  font: 600 14px/1 var(--f-text);
+  text-decoration: none;
+}
+.ht-key-avg {
+  width: 16px;
+  height: 2px;
+  background: var(--ink);
+}
+.ht-key {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+.ht-key-last {
+  background: var(--ink);
+}
+.ht-key-uncertain {
+  background: color-mix(in srgb, var(--hl-not) 45%, var(--card));
+}
+
+/* ==== Prognosen (PLAN.md Abschnitt 16) ==================================================================== */
+
+/* Am Handy das Diagramm direkt unter dem Helden (Besitzer, 2026-12-03), dann die kleinen Zahlen und der nächste
+   Einkauf, die Einkaufsliste, Kategorien, Wiederkehrendes, Nachkaufen; am Desktop zwei Spalten */
+@media (max-width: 999px) {
+  .ov-prog .ov-top,
+  .ov-prog .ov-side,
+  .fc-cols,
+  .fc-cols .ov-col {
+    display: contents;
+  }
+  .ov-prog > *,
+  .ov-prog .ov-side > * {
+    order: 3;
+  }
+  .ov-prog .ov-hero {
+    order: 0;
+  }
+  .fc-sec-chart {
+    order: 1;
+  }
+  .ov-prog .ov-side > * {
+    order: 2;
+  }
+  .fc-sec-list {
+    order: 4;
+  }
+  .fc-sec-cats {
+    order: 5;
+  }
+  .fc-sec-rec {
+    order: 6;
+  }
+  .fc-sec-rest {
+    order: 7;
+  }
+}
+
+/* Held: „~1.095 €“ mit kleiner Tilde; Hinweis, wenn Bons fehlen könnten */
+.fc-tilde {
+  margin-right: 0.04em;
+  color: var(--ink-2);
+}
+.fc-stale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 14px 0 0;
+  color: var(--ink-2);
+  font: 400 13.5px/1.35 var(--f-text);
+}
+
+/* Drei kleine Zahlen: bisher, noch erwartet, Vormonat */
+.fc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.fc-stats > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--r-md);
+}
+.fc-stats dt {
+  color: var(--muted);
+  font: 500 12.5px/1.25 var(--f-text);
+}
+.fc-stats dd {
+  margin: 0;
+  font: 700 23px/1 var(--f-display);
+  white-space: nowrap;
+}
+.fc-stats dd small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font: 400 12px/1.25 var(--f-text);
+  white-space: normal;
+}
+
+/* Nächster Wocheneinkauf */
+.fc-trip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 16px 14px;
+}
+.fc-trip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+.fc-trip-big {
+  font: 700 28px/1.05 var(--f-display);
+}
+.fc-trip-none {
+  font-size: 21px;
+}
+.fc-trip-sub {
+  color: var(--ink-2);
+  font: 400 13px/1.4 var(--f-text);
+}
+
+/* Diagramm des Monats */
+.fc-chart-card {
+  padding: 10px 14px 14px;
+}
+.fc-chart {
+  position: relative;
+}
+.fc-chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.fc-c-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.fc-c-base {
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+}
+.fc-c-axis {
+  fill: var(--muted);
+  font: 500 11px var(--f-text);
+}
+.fc-c-halo {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.fc-c-now {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.fc-c-now-label,
+.fc-tl-label {
+  fill: var(--ink);
+  font: 600 11px var(--f-text);
+}
+.fc-c-actual {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.fc-c-proj {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.fc-c-band {
+  fill: var(--card-2);
+}
+.fc-c-prev {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.fc-c-label {
+  fill: var(--ink);
+  font: 700 13px var(--f-display);
+}
+.fc-c-label-quiet {
+  fill: var(--ink-2);
+  font: 500 11px var(--f-text);
+}
+.fc-c-dot {
+  fill: var(--ink);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.fc-c-hover {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+.fc-tip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  font: 400 12.5px/1.4 var(--f-text);
+  pointer-events: none;
+}
+.fc-tip strong {
+  font-size: 14px;
+}
+.fc-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fc-planned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 12px 2px 0;
+  color: var(--ink-2);
+  font: 400 13px/1.4 var(--f-text);
+}
+.fc-planned > span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+.fc-planned-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fc-planned .dot {
+  margin: 0;
+}
+
+/* Zeichen (Info-Sheets): Linien und Flächen in Grau/Tinte, Form statt Farbe */
+.fc-l-actual,
+.fc-l-proj,
+.fc-l-prev {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.fc-l-proj {
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.fc-l-prev {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.fc-l-band {
+  fill: var(--card-2);
+  stroke: var(--line-2);
+}
+.fc-l-spent,
+.fc-l-rest {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ink-2);
+}
+.fc-l-rest {
+  background: color-mix(in srgb, var(--ink-2) 45%, var(--card));
+}
+.fc-l-prevtick {
+  display: inline-block;
+  width: 2px;
+  height: 18px;
+  margin-inline: 8px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+/* Je Kategorie */
+.fc-cat-groups {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 16px 8px;
+}
+.fc-cats-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 2px;
+  color: var(--muted);
+  font: 600 13px/1.2 var(--f-text);
+}
+.fc-cats-group-sum {
+  font: 500 12.5px/1.2 var(--f-num);
+  letter-spacing: -0.03em;
+}
+.fc-crows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fc-crow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'name amount' 'bar bar';
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0 12px;
+}
+.fc-crow + .fc-crow {
+  border-top: 1px solid var(--line);
+}
+.fc-crow-name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font: 400 15px/1.3 var(--f-text);
+}
+.fc-crow-name .dot {
+  flex: none;
+  margin: 0;
+}
+.fc-crow-amount {
+  grid-area: amount;
+  font: 500 14px/1.3 var(--f-num);
+  letter-spacing: -0.03em;
+  text-align: right;
+  white-space: nowrap;
+}
+.fc-crow-amount small {
+  display: block;
+  color: var(--muted);
+  font: 400 12px/1.35 var(--f-text);
+  letter-spacing: 0;
+}
+.fc-crow-bar {
+  grid-area: bar;
+  position: relative;
+  height: 10px;
+  margin-left: 19px;
+}
+/* Ein runder Balken bis zur Hochrechnung: bisher in der Kategoriefarbe, der erwartete Rest als hellere Tönung
+   derselben Farbe (durchgehend, ohne Rahmen – auch winzige Werte bleiben sauber) */
+.fc-cbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  min-width: 4px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.fc-cbar-spent,
+.fc-cbar-rest {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.fc-cbar-spent {
+  background: var(--cat-bg);
+}
+.fc-cbar-rest {
+  background: color-mix(in srgb, var(--cat-bg) 45%, var(--card));
+}
+/* Ohne Kategorie: keine Farbe, sondern Nebentext-Grau (in Balken nie Muster; der Name steht daneben) */
+.fc-cbar-none {
+  --cat-bg: var(--ink-2);
+}
+/* ganzer Vormonat: feiner runder Strich in Tinte mit Spalt in der Kartenfarbe */
+.fc-cbar-prev {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--card);
+  transform: translateX(-1px);
+}
+.fc-cat-groups:not(.is-open) .fc-crow:nth-child(n + 4) {
+  display: none;
+}
+
+/* Einkaufsliste: runde Haken, abgehakt durchgestrichen */
+.fc-list-sub {
+  margin: -4px 2px 0;
+  color: var(--muted);
+  font: 400 13.5px/1.35 var(--f-text);
+}
+.fc-list-card {
+  padding: 2px 16px 0;
+}
+.fc-list-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font: 600 13px/1.2 var(--f-text);
+}
+.fc-list-group-head .dot {
+  margin: 0;
+}
+.fc-litem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 58px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fc-list-group-head + .fc-litem {
+  border-top: 0;
+}
+.fc-litem input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fc-litem-box {
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: var(--bw) solid var(--line-2);
+  border-radius: 50%;
+  color: transparent;
+}
+.fc-litem:hover .fc-litem-box {
+  border-color: var(--ink-2);
+}
+.fc-litem input:focus-visible + .fc-litem-box {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.fc-litem.is-done .fc-litem-box {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+.fc-litem-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.fc-litem-name {
+  font: 400 15.5px/1.3 var(--f-text);
+  overflow-wrap: anywhere;
+}
+.fc-litem.is-done .fc-litem-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.fc-litem-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font: 400 12.5px/1.35 var(--f-text);
+}
+.fc-litem-price {
+  font: 500 14px/1.3 var(--f-num);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.fc-litem.is-done .fc-litem-price {
+  color: var(--muted);
+}
+.fc-list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.fc-list-total {
+  font: 700 23px/1 var(--f-display);
+}
+.fc-list-total small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font: 400 12.5px/1.2 var(--f-text);
+}
+
+/* Leer und ohne Einträge */
+.fc-empty-text {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 14px/1.45 var(--f-text);
+}
+.fc-none {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 14px/1.45 var(--f-text);
+}
+
+/* Nachkaufen */
+.fc-pt-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: var(--ink-2);
+  font: 400 14px/1.45 var(--f-text);
+}
+.fc-pt-notice p {
+  margin: 0;
+}
+.fc-pt-notice .lnk {
+  padding-left: 0;
+  color: var(--ink);
+  white-space: normal;
+}
+.fc-rs-list {
+  padding: 0 14px;
+}
+.fc-rs-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fc-rs-item + .fc-rs-item {
+  border-top: 1px solid var(--line);
+}
+.fc-rs-headrow {
+  display: none;
+}
+.fc-rs-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-areas: 'sw name when' '. meta state';
+  align-items: center;
+  gap: 4px 11px;
+  width: calc(100% + 28px);
+  min-height: 60px;
+  margin-inline: -14px;
+  padding: 11px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fc-rs-row:hover,
+.fc-rs-row:active {
+  background: var(--press);
+}
+.fc-rs-sw {
+  grid-area: sw;
+  display: flex;
+}
+.fc-rs-sw .dot {
+  margin: 0;
+}
+.fc-rs-name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  font: 500 15.5px/1.3 var(--f-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-rs-name small {
+  color: var(--muted);
+  font: 400 12px/1 var(--f-text);
+}
+.fc-rs-when {
+  grid-area: when;
+  font: 500 13.5px/1.3 var(--f-num);
+  letter-spacing: -0.03em;
+  text-align: right;
+  white-space: nowrap;
+}
+.fc-rs-when small {
+  display: block;
+  color: var(--muted);
+  font: 400 12px/1.3 var(--f-text);
+  letter-spacing: 0;
+}
+.fc-rs-meta {
+  grid-area: meta;
+  min-width: 0;
+  color: var(--muted);
+  font: 400 12.5px/1.35 var(--f-text);
+}
+.fc-rs-state {
+  grid-area: state;
+  justify-self: end;
+}
+.fc-rs-rhythm,
+.fc-rs-last,
+.fc-rs-price,
+.fc-rs-chev {
+  display: none;
+}
+@media (max-width: 899px) {
+  .fc-rs-when small {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .fc-rs-headrow,
+  .fc-rs-row {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) 120px 20px;
+    grid-template-areas: 'sw name rhythm last price when state chev';
+    gap: 0 16px;
+  }
+  .fc-rs-headrow {
+    align-items: center;
+    min-height: 44px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font: 600 12.5px/1 var(--f-text);
+  }
+  .fc-rs-row {
+    min-height: 54px;
+    padding-block: 7px;
+  }
+  .fc-rs-meta {
+    display: none;
+  }
+  .fc-rs-rhythm,
+  .fc-rs-last,
+  .fc-rs-price {
+    display: block;
+    overflow: hidden;
+    color: var(--ink-2);
+    font: 400 13.5px/1.3 var(--f-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fc-rs-rhythm {
+    grid-area: rhythm;
+  }
+  .fc-rs-last {
+    grid-area: last;
+  }
+  .fc-rs-price {
+    grid-area: price;
+  }
+  .fc-rs-when {
+    text-align: left;
+  }
+  .fc-rs-state {
+    justify-self: start;
+  }
+  .fc-rs-chev {
+    grid-area: chev;
+    display: flex;
+    color: var(--muted);
+  }
+  .fc-rs-row[aria-expanded='true'] .fc-rs-chev {
+    transform: rotate(180deg);
+  }
+  .fc-h-name {
+    grid-area: name;
+  }
+  .fc-h-rhythm {
+    grid-area: rhythm;
+  }
+  .fc-h-last {
+    grid-area: last;
+  }
+  .fc-h-price {
+    grid-area: price;
+  }
+  .fc-h-when {
+    grid-area: when;
+  }
+  .fc-h-state {
+    grid-area: state;
+  }
+}
+
+/* Zustände: „bald fällig“ Fläche in Tinte, „in 9 Tagen“ nur Text; überfällig?/unregelmäßig über .badge */
+.fc-badge-due {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 12px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+.fc-badge-plain {
+  color: var(--ink-2);
+  font: 500 12px/1.25 var(--f-text);
+  white-space: nowrap;
+}
+
+/* Aufgeklappt: Erklärung, Zeitstrahl, Knöpfe, Kauftage */
+.fc-rs-detail {
+  display: grid;
+  gap: 14px;
+  padding: 2px 0 18px 21px;
+}
+@media (min-width: 900px) {
+  .fc-rs-detail {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: 40px;
+    padding-left: 26px;
+  }
+}
+.fc-rs-detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.fc-rs-explain {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 14px/1.45 var(--f-text);
+}
+.fc-rs-explain strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.fc-rs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fc-rs-actions .btn[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.fc-variants {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 12.5px/1.5 var(--f-text);
+}
+.fc-variants code {
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--card-2);
+  font: 500 12px var(--f-num);
+}
+.fc-tl svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.fc-tl-axis {
+  stroke: var(--line-2);
+  stroke-width: 2;
+}
+.fc-tl-tick,
+.fc-tl-gap {
+  fill: var(--muted);
+  font: 500 10px var(--f-text);
+}
+.fc-tl-gap {
+  fill: var(--ink-2);
+}
+.fc-tl-label {
+  font-size: 10px;
+}
+.fc-tl-dot {
+  fill: var(--cat-bg);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.fc-tl-dot-none {
+  fill: var(--ink);
+}
+.fc-tl-win {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.fc-tl-exp {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.fc-tl-now {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.fc-ptable {
+  width: 100%;
+  align-self: start;
+  border-collapse: collapse;
+  font: 400 13px/1.3 var(--f-text);
+}
+.fc-ptable th {
+  padding: 0 8px 6px 0;
+  border-bottom: 1.5px solid var(--line-2);
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.fc-ptable td {
+  padding: 7px 8px 7px 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.fc-ptable th:last-child,
+.fc-ptable td:last-child {
+  padding-right: 0;
+}
+.fc-ptable .num {
+  font-family: var(--f-num);
+  letter-spacing: -0.03em;
+  text-align: right;
+}
+.fc-ptable tr.is-gap td {
+  color: var(--muted);
+}
+.fc-ptable-merchant {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 899px) {
+  .fc-wd {
+    display: none;
+  }
+  .fc-ptable th,
+  .fc-ptable td {
+    padding-right: 6px;
+  }
+}
+
+/* ==== Feinschliff ========================================================================================= */
+
+/* Info-Sheets: etwas breitere Bezeichnungen („Ausgeschlossen“, „Hochrechnung“) */
+.ov-info .info-list > div {
+  grid-template-columns: 116px minmax(0, 1fr);
+}
+/* Bon-Texte eines Produkts: brechen auch mitten im Wort um */
+.fc-variants code {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: 3px;
+  overflow-wrap: anywhere;
+}
+.fc-last {
+  align-self: center;
+  padding-left: 4px;
+}
+.ov-np-all {
+  align-self: flex-start;
+  padding-left: 2px;
+}
+.ov-catrow .hl-bar {
+  height: 6px;
+  border-radius: 3px;
+}
+.hero-big .fc-tilde {
+  font-size: 0.6em;
+  vertical-align: 0.28em;
+}
+@media (min-width: 700px) {
+  .fc-crow {
+    grid-template-columns: 200px minmax(0, 1fr) 150px;
+    grid-template-areas: 'name bar amount';
+    gap: 6px 18px;
+  }
+  .fc-crow-bar {
+    margin-left: 0;
+  }
+}

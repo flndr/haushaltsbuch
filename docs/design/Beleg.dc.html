@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bon prüfen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#565C66}a:hover{color:#15171A}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #F4F5F1; color: #15171A; font-family: Inter, system-ui, sans-serif">
+<main style="max-width: 1100px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 20px">
+<a href="Dashboard.dc.html" style="align-self: flex-start; padding: 10px 0; font-size: 14px; text-decoration: none">← Zurück zur Auswertung</a>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #565C66">BON · 21.11.2026 · 18:42</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">Edeka</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<span style="display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 8px; background: #FBD0D0; color: #8A1A1B; font-size: 13.5px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>Summe weicht um 1,59 € ab</span>
+<span style="display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 8px; background: #FFFFFF; border: 1px solid #C9CDD3; font-size: 13.5px">8 sicher · 1 unsicher · 1 nicht lesbar</span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section style="flex: 1 1 300px; min-width: 0; background: #D5D8D0; border-radius: 14px; padding: 28px 20px 20px; display: flex; flex-direction: column; align-items: center; gap: 16px">
+<div style="width: 100%; max-width: 290px; box-sizing: border-box; background: #FFFFFF; padding: 22px 12px; box-shadow: 0 2px 8px rgba(21,23,26,0.2); transform: rotate(-1.2deg); font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.5; color: #2A2D33">
+<div style="text-align: center; font-weight: 500; font-size: 15px">EDEKA</div>
+<div style="text-align: center; color: #565C66">[MARKT-ADRESSE]</div>
+<div style="border-top: 1px dashed #8A9099; margin: 10px 6px"></div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{items}}" as="i" hint-placeholder-count="10">
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 2px 6px; border-radius: 3px; background: {{i.tint}}"><span>{{i.photo}}</span><span>{{i.photoPrice}}</span></div>
+</sc-for>
+</div>
+<div style="border-top: 1px dashed #8A9099; margin: 10px 6px"></div>
+<div style="display: flex; justify-content: space-between; padding: 2px 6px; border-radius: 3px; background: #DDF3E1; font-weight: 500; font-size: 15px"><span>SUMME EUR</span><span>23,91</span></div>
+<div style="color: #565C66; padding: 0 6px">21.11.2026 18:42</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 12.5px; color: #2A2D33">
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 3px; background: #DDF3E1; border: 1px solid #0B5C1A"></span>sicher gelesen</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 3px; background: #FFD79A; border: 1px solid #7A4A00"></span>unsicher</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 3px; background: #F5A3A3; border: 1px solid #8A1A1B"></span>nicht lesbar</span>
+</div>
+<span style="font-size: 12.5px; color: #3B4048; text-align: center">Originalfoto (Platzhalter) mit eingefärbten Zeilen</span>
+</section>
+<section style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E1E4DD; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600">Erkannte Positionen</h2>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 14px">
+<thead><tr style="text-align: left; color: #565C66; font-size: 12.5px">
+<th style="font-weight: 500; padding: 8px 8px 8px 0">Erkennung</th><th style="font-weight: 500; padding: 8px">Erkannt als</th><th style="font-weight: 500; padding: 8px">Kategorie</th><th style="font-weight: 500; padding: 8px 0 8px 8px; text-align: right">Preis</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{items}}" as="i" hint-placeholder-count="10">
+<tr style="border-top: 1px solid #E1E4DD">
+<td style="padding: 8px 8px 8px 0; white-space: nowrap">
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 6px; background: {{i.tint}}; color: {{i.fg}}; font-size: 12.5px; font-weight: 600"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{i.icon}}"/></svg>{{i.label}}</span>
+</td>
+<td style="padding: 8px"><span style="font-weight: 500">{{i.name}}</span><br><span style="font-size: 12.5px; color: #565C66">{{i.note}}</span></td>
+<td style="padding: 8px; white-space: nowrap">
+<span style="display: inline-flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{i.color}}"></span>{{i.cat}}</span>
+</td>
+<td style="padding: 6px 0 6px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 13px; white-space: nowrap">
+<sc-if value="{{i.fixed}}" hint-placeholder-val="{{ true }}">{{i.price}} €</sc-if>
+<sc-if value="{{i.edit}}" hint-placeholder-val="{{ false }}">
+<input aria-label="{{i.aria}}" value="{{i.price}}" placeholder="0,00" style="width: 72px; min-height: 44px; box-sizing: border-box; padding: 0 8px; border: 1.5px solid {{i.fg}}; border-radius: 8px; font: 500 13px 'JetBrains Mono', monospace; text-align: right; color: #15171A"> €
+</sc-if>
+</td>
+</tr>
+</sc-for>
+<tr style="border-top: 2px solid #15171A">
+<td colspan="3" style="padding: 12px 8px 4px 0; font-weight: 600">Summe der gelesenen Positionen</td>
+<td style="padding: 12px 0 4px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500; white-space: nowrap">22,32 €</td>
+</tr>
+<tr>
+<td colspan="3" style="padding: 4px 8px 12px 0; color: #3B4048">Summe laut Bon</td>
+<td style="padding: 4px 0 12px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 14px; white-space: nowrap">23,91 €</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<p style="margin: 0; flex: 1 1 280px; font-size: 13px; color: #565C66; line-height: 1.5">Nur die zwei markierten Zeilen brauchen dich. Sobald die Summe passt, wird der Bon grün und zählt in der Auswertung.</p>
+<div style="display: flex; gap: 10px">
+<button style="min-height: 44px; padding: 0 16px; border: 1.5px solid #15171A; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #15171A; cursor: pointer">Neu fotografieren</button>
+<button style="min-height: 44px; padding: 0 16px; border: none; border-radius: 10px; background: #15171A; font: 600 14px Inter, sans-serif; color: #FFFFFF; cursor: pointer">Korrekturen speichern</button>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":980}}'>
+class Component extends DCLogic {
+renderVals() {
+const C = {
+og: ['Obst & Gemüse', '#257DE0'], ff: ['Fleisch & Fisch', '#F47230'], mp: ['Milchprodukte', '#00B894'],
+bw: ['Backwaren', '#F2A600'], ss: ['Süßes & Snacks', '#EE7FAC'], gt: ['Getränke', '#008A17'], un: ['noch offen', '#7D838C']
+};
+const S = {
+ok: { tint: '#DDF3E1', fg: '#0B5C1A', label: 'sicher', icon: 'M3.5 8.5l3 3 6-7' },
+warn: { tint: '#FFD79A', fg: '#7A4A00', label: 'unsicher', icon: 'M8 3v6M8 12v.5' },
+bad: { tint: '#F5A3A3', fg: '#8A1A1B', label: 'nicht lesbar', icon: 'M4.5 4.5l7 7M11.5 4.5l-7 7' }
+};
+const raw = [
+['ok', 'BIO BANANEN', '1,79', 'Bio-Bananen', 'og', '1,79', ''],
+['ok', 'TOMATEN RISPE', '2,49', 'Rispentomaten', 'og', '2,49', ''],
+['ok', 'ROGGENBROETCHEN', '1,98', 'Roggenbrötchen', 'bw', '1,98', ''],
+['ok', 'VOLLKORNBROT', '2,29', 'Vollkornbrot', 'bw', '2,29', ''],
+['ok', 'H-MILCH 3,5%', '1,15', 'H-Milch 3,5 %', 'mp', '1,15', ''],
+['warn', 'GOUDA JUNG', '2,▒9', 'Gouda jung', 'mp', '2,69', 'Preis verwischt: 2,69 oder 2,99?'],
+['ok', 'HAEHN.BRUSTFILET', '5,49', 'Hähnchenbrustfilet', 'ff', '5,49', ''],
+['ok', 'MINERALW. 6X1,5', '2,94', 'Mineralwasser 6×', 'gt', '2,94', ''],
+['bad', '▒▒▒KO ZAR▒▒.', '▒,▒▒', 'Unbekannt', 'un', '', 'Zeile geknickt – bitte Name und Preis eintragen'],
+['ok', 'PFAND 0,25 6X', '1,50', 'Pfand', 'gt', '1,50', '']
+];
+return { items: raw.map((r) => ({
+...S[r[0]],
+photo: r[1], photoPrice: r[2], name: r[3],
+cat: C[r[4]][0], color: C[r[4]][1],
+price: r[5], note: r[6],
+fixed: r[0] === 'ok', edit: r[0] !== 'ok',
+aria: 'Preis für ' + r[3]
+})) };
+}
+}
+</script>
+</body>
+</html>

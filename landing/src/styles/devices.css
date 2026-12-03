@@ -1,0 +1,185 @@
+/* Gerätrahmen (Device.tsx). Jeder Rahmen ist ein Container: Rand und Rundungen sind Anteile seiner Breite
+   (cqi), so bleiben die Verhältnisse der Vorschau bei jeder Größe gleich.
+   Handy: Breite 420 Teile = Rand 15 + Bildschirm 390 + Rand 15, Bildschirmecken 50 (mindestens 5 px Rand).
+   Monitor: 7–10 px Rand, Ecken 8 px. Laptop: Maße je Aufbau unten (Held). */
+
+.device {
+  width: 100%;
+  container-type: inline-size;
+}
+
+.screen {
+  position: relative;
+  overflow: hidden;
+  background: var(--screen-light);
+}
+
+.screen--dark {
+  background: var(--screen-dark);
+}
+
+.screen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Platzhalter, solange die Datei fehlt: Grundfarbe des Bildschirms, Name und Dateiname */
+.screen-missing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 8%;
+  text-align: center;
+  color: #474747;
+}
+
+.screen--dark .screen-missing {
+  color: #c4c4c4;
+}
+
+.screen-missing-title {
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: clamp(12px, 8cqi, 30px);
+  line-height: 1.1;
+}
+
+.screen-missing-file {
+  font-family: var(--f-num);
+  font-weight: 400;
+  font-size: clamp(9px, 4.2cqi, 13px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Handy ---- */
+
+.phone-bezel {
+  --rim: max(5px, 3.5714cqi);
+  padding: var(--rim);
+  border-radius: calc(11.905cqi + var(--rim));
+  background: var(--bezel);
+}
+
+.phone .screen {
+  aspect-ratio: 390 / 844;
+  border-radius: 11.905cqi;
+}
+
+/* ---- Monitor (ohne Fuß) ---- */
+
+.monitor-bezel {
+  --rim: clamp(7px, 1.37cqi, 10px);
+  padding: var(--rim);
+  border-radius: calc(8px + var(--rim));
+  background: var(--bezel);
+}
+
+.monitor .screen {
+  aspect-ratio: 1440 / 900;
+  border-radius: 8px;
+}
+
+/* Auf dunklem Grund (Held, Band, dunkles Design) ein feiner heller Rand, sonst verschwände der Rahmen. */
+.on-dark .phone-bezel,
+.on-dark .monitor-bezel,
+:root[data-theme='dark'] .phone-bezel,
+:root[data-theme='dark'] .monitor-bezel {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+/* Unterzeile: Name des Bildschirms (deutsch) und was er zeigt */
+.device-caption {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.device-caption-title {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink);
+}
+
+.device-caption-text {
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--ink-2);
+}
+
+@media (min-width: 760px) {
+  .device-caption {
+    margin-top: 12px;
+  }
+  .device-caption-title {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .device-caption-text {
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+}
+
+/* ---- Laptop (nur im Helden) ----
+   Am Handy (Vorschau 300 breit): Deckel 268, Rand 6, Ecken 10/3, Unterteil 9 hoch.
+   Ab 760 px (Vorschau 900 breit): Deckel 764, Rand 14, Ecken 22/6, Unterteil 18 hoch. */
+
+.laptop {
+  width: 100%;
+  container-type: inline-size;
+  --lid-w: 89.333%;
+  --lid-rim: 2cqi;
+  --lid-r-top: 3.333cqi;
+  --lid-r-screen: 1cqi;
+  --base-h: 3cqi;
+}
+
+@media (min-width: 760px) {
+  .laptop {
+    --lid-w: 84.889%;
+    --lid-rim: 1.5556cqi;
+    --lid-r-top: 2.4444cqi;
+    --lid-r-screen: 0.6667cqi;
+    --base-h: 2cqi;
+  }
+}
+
+.laptop-lid {
+  width: var(--lid-w);
+  margin: 0 auto;
+  padding: var(--lid-rim);
+  background: var(--bezel-on-dark);
+  border-radius: var(--lid-r-top) var(--lid-r-top) var(--lid-r-screen) var(--lid-r-screen);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+.laptop .screen {
+  aspect-ratio: 1440 / 900;
+  border-radius: var(--lid-r-screen);
+}
+
+.laptop-base {
+  height: var(--base-h);
+  background: var(--laptop-base);
+  border-radius: 3px 3px var(--base-h) var(--base-h);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+  display: flex;
+  justify-content: center;
+}
+
+.laptop-notch {
+  width: 15%;
+  height: 40%;
+  background: var(--bezel-on-dark);
+  border-radius: 0 0 8px 8px;
+}
