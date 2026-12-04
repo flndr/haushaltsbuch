@@ -340,6 +340,72 @@ Actions nur mit vollem Commit-SHA, `bun-version` dort gleich der lokalen Bun-Ver
 - Gearbeitet wird auf `develop` (Standard-Branch des Repositories).
 - Pull Requests nur, wenn der Besitzer darum bittet.
 
+## Betrieb auf dem Rechner des Besitzers aktualisieren
+
+Auf dem Rechner, auf dem auch entwickelt wird, läuft die App dauerhaft mit den echten Bons – als eigener Klon,
+getrennt von diesem Arbeitsordner (ein `bun run build` oder ein halbfertiger Migrationsschritt hier darf den Betrieb
+nie treffen):
+
+| Was | Wo |
+| --- | --- |
+| Code | `~/.local/lib/haushaltsbuch` (Klon von `origin/develop` mit eigenem `node_modules/` und `dist/`, ohne `.env`) |
+| Daten (`DATA_DIR`) | `~/.local/share/haushaltsbuch` |
+| Einstellungen und API-Key | `~/.config/haushaltsbuch/env` (nur für den Besitzer lesbar, `EnvironmentFile` des Dienstes) |
+| Dienst | `~/.config/systemd/user/haushaltsbuch.service` (startet mit dem Rechner, lauscht nur auf `127.0.0.1:3210`) |
+| Adresse | `tailscale serve` als Dienst `svc:haushaltsbuch` (HTTPS, nur im Tailnet) |
+
+Aktualisieren, nur wenn der Besitzer darum bittet. Der Klon holt von GitHub, nicht aus diesem Ordner – was laufen
+soll, muss also eingecheckt und nach `develop` gepusht sein:
+
+```bash
+cd ~/.local/lib/haushaltsbuch
+git pull --ff-only
+bun install --frozen-lockfile
+bun run build
+systemctl --user restart haushaltsbuch
+journalctl --user -u haushaltsbuch -n 20 --no-pager -o cat    # muss mit „Haushaltsbuch läuft auf …“ enden
+```
+
+- **Immer bauen und neu starten, direkt nacheinander:** Der Server liest `dist/index.html` nur beim Start; zwischen Build
+  und Neustart zeigt die laufende App auf Dateien, die es nicht mehr gibt.
+- **Migrationen** laufen beim Neustart auf den echten Daten, nach einer Sicherung in
+  `~/.local/share/haushaltsbuch/backups/`. Scheitert ein Schritt, startet der Server nicht und das Log nennt die
+  Sicherung: nichts von Hand reparieren, sondern dem Besitzer melden.
+- **Nicht neu starten, während Fotos gelesen werden** (Warteschlange in der App): Unterbrochene Fotos kommen zwar zurück
+  in die Warteschlange, der abgebrochene Modellaufruf wird aber noch einmal bezahlt.
+- **Einstellungen ändern:** `~/.config/haushaltsbuch/env` bearbeiten, dann `systemctl --user restart haushaltsbuch`.
+  Den Inhalt der Datei nie ausgeben oder kopieren (API-Key).
+- **Tests, Mock, Skripte und Testserver nie auf diesen Datenordner oder Port 3210 richten.** Zum Ausprobieren mit
+  echten Daten wie überall eine Kopie des Datenordners nehmen.
+
+### Tailscale
+
+Die App lauscht nur lokal; ins Tailnet bringt sie `tailscale serve` als Tailscale-Dienst mit eigenem Namen und
+HTTPS-Zertifikat (`https://haushaltsbuch.<tailnet>.ts.net`; der Name des Tailnets steht nicht im Repository). Dafür
+müssen drei Dinge zusammenpassen, die ersten zwei kann nur der Besitzer ändern:
+
+1. **Admin-Konsole:** Der Dienst ist dort definiert (Services, „Define a Service“: `haushaltsbuch`, `tcp:443`).
+2. **Richtlinie des Tailnets:** ein Grant von `autogroup:member` auf `svc:haushaltsbuch` mit `tcp:443` (der allgemeine
+   Grant `*` → `*` gilt für Dienste nicht) und unter `autoApprovers.services` der Eintrag
+   `"svc:haushaltsbuch": ["tag:server"]`. Nur getaggte Geräte dürfen Dienste anbieten; der Rechner trägt `tag:server`.
+3. **Auf dem Rechner**, einmalig (bleibt über Neustarts erhalten):
+   `tailscale serve --service=svc:haushaltsbuch --https=443 http://127.0.0.1:3210`
+
+- **Nachsehen:** `tailscale serve status` zeigt die Weiterleitung. Antwortet die Adresse nicht, obwohl alles
+  eingetragen ist, hat der Rechner den Dienst angeboten, bevor es ihn gab: `tailscale serve drain svc:haushaltsbuch`,
+  dann `tailscale serve advertise svc:haushaltsbuch`. Die erste Anfrage danach wartet einige Sekunden auf das
+  Zertifikat.
+- **Nie `tailscale serve reset`:** Das löscht auch die anderen Dienste dieses Rechners. Nur diesen einen entfernt
+  `tailscale serve clear svc:haushaltsbuch`, und nur, wenn der Besitzer darum bittet. Nie `tailscale funnel`
+  (öffentlich).
+- **Port 3000 ist auf diesem Rechner nicht privat:** Was auf `127.0.0.1:3000` lauscht (also auch `bun run dev`), ist
+  im Tailnet über den Dienst `svc:test` erreichbar. Deshalb läuft der Betrieb auf 3210 und Testserver nie auf 3000.
+- **Was die App davon merkt:** Der Proxy reicht `Host` unverändert durch und schickt `X-Forwarded-Proto: https`.
+  Schreiben funktioniert also (`sameOriginWrites`), ein Sitzungs-Cookie bekäme `Secure`, und der Browser hat einen
+  sicheren Kontext. `HOST` bleibt `127.0.0.1`, sonst wäre die App am Proxy vorbei im Heimnetz erreichbar.
+- **Über die Adresse nur lesen:** Dahinter liegen die echten Daten. Zum Prüfen nach einem Update genügt
+  `curl -s -o /dev/null -w '%{http_code}\n' https://haushaltsbuch.<tailnet>.ts.net/api/me` (muss 200 liefern).
+
 ## Was noch nicht geprüft ist
 
 Beträge aus echten Bons sind hier und in docs/PLAN.md durch erfundene in derselben Größenordnung ersetzt (sie gehen
@@ -524,6 +590,16 @@ Fotos mit 24 MP oder mehr, ob das iPhone beim Auswählen HEIC weiterhin in JPEG 
 nimmt dafür bewusst kein HEIC an; geschlossen nur aus bisherigen Uploads `IMG_….jpeg` mit Aufnahmezeit). HEIC
 nur in Chromium (nicht lesbar); Safari würde HEIC dekodieren, `shared/exif.ts` liest daraus aber keine
 Aufnahmezeit. Kein Modell hat bisher ein im Browser verkleinertes Foto gelesen.
+
+Stand 2026-12-04, Dauerbetrieb über `tailscale serve` (Abschnitt „Betrieb auf dem Rechner des Besitzers
+aktualisieren“): ohne Modellaufrufe. Vom Rechner selbst mit curl über die HTTPS-Adresse des Dienstes: Seite und
+Bon-Liste wie lokal, eine schreibende Anfrage mit eigener `Origin` angenommen, mit fremder 403; der Proxy reicht
+`Host` durch und schickt `X-Forwarded-Proto: https` (an einem Server gemessen, der die Kopfzeilen zurückgibt). Der
+Dienst der App einmal mit dem Mock auf einem Wegwerf-Ordner und dann mit den echten Daten gestartet (Schema 15, keine
+Migration nötig). Der Besitzer hat die Adresse am iPhone geöffnet und zum Home-Bildschirm hinzugefügt. **Nicht
+geprüft:** ein Neustart des Rechners (ob Dienst und Weiterleitung von selbst wiederkommen), ein Upload vom iPhone über
+HTTPS, ein Modellaufruf in dieser Installation, die Anmeldung mit `Secure`-Cookie (`AUTH_USERS` ist leer), ein Update
+mit ausstehender Migration.
 
 Nicht geprüft sind echte Handyfotos in voller iPhone-Auflösung, EXIF-Datum und `lastModified`
 aus Safari (nur mit erzeugten Dateien und Tests), ob das iPhone dieselbe Aufnahme zweimal

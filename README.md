@@ -569,10 +569,11 @@ Things worth knowing:
   original `Host` header through.
 - **Cookies.** The session cookie is `HttpOnly` and `SameSite=Lax`. It gets `Secure` only when the request is HTTPS:
   the URL is `https:` or a proxy sends `X-Forwarded-Proto: https`.
-- **HTTPS on the tailnet (untested).** `tailscale serve` can put a Tailscale-issued HTTPS certificate in front of
-  port 3000 (see `tailscale serve --help` for your version), and with `HOST=127.0.0.1` only that proxy would reach
-  the app. **This has not been tested with Haushaltsbuch.** If you try it, check that saving works (the `Host` header
-  must survive the proxy) and whether the proxy sends `X-Forwarded-Proto`.
+- **HTTPS on the tailnet.** `tailscale serve` can put a Tailscale-issued HTTPS certificate in front of the app
+  (`tailscale serve --bg http://127.0.0.1:3000`, see `tailscale serve --help` for your version); with
+  `HOST=127.0.0.1` only that proxy reaches the app. Checked with Tailscale 1.104 as a Tailscale Service: the proxy
+  passes the `Host` header through and sends `X-Forwarded-Proto: https`, so saving works and the session cookie gets
+  `Secure`. Not checked yet: uploads from a phone over this address, and the login.
 - **Do not expose it publicly** (Tailscale Funnel, port forwarding). Without a login, anyone could read your receipts
   and spend your API budget with uploads; even with one, public hosting is not what the app has been built and
   checked for.
