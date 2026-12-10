@@ -43,6 +43,7 @@ iPhone/Browser ──HTTP──▶ Hono-Server ──▶ SQLite (data/haushaltsb
 | `server/health.ts` | Gesundheit und Produktart (PLAN.md Abschnitte 15 und 16): Herkunft beim Einordnen (`healthFromRules`, `healthFromModel`, `healthFromSameText`), Ändern und Merken (`setItemHealth`, `rememberHealth`), Nachtragen (`missingHealth`, `ratingRequest`, `applyRatings`), Zahlen der Seite „Gesundheit“ (`healthFor`); Datenbank als Parameter, Tests in `health.test.ts` |
 | `server/health-fill.ts` | Gesundheit nachtragen als Auftrag im Hintergrund (`HealthFill`, Endpunkte `POST`/`GET /health/fill` über `healthFillRoutes`, eingebunden am Ende von `api.ts`): Warteschlange der Bons im Speicher, höchstens drei zugleich beim Modell, Zustand je Bon und Fortschritt; Datenbank und Optionen als Parameter, Tests in `health-fill.test.ts` |
 | `server/health-trend.ts` | Trend-Graph der Übersicht (`GET /health/trend`): erste Einstufung (`firstRatedDay`), Zeilen nach der Zählregel laden und mit `shared/health-trend.ts` rechnen (`healthTrendFor`); Tests in `health-trend.test.ts` |
+| `server/manual.ts` | Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27): `createManualReceipt` legt einen Bon ohne Fotos (`origin = manual`) mit Positionen an, ohne Modellaufruf; `merchantNames` für die Vorschläge; Datenbank als Parameter, Tests in `manual.test.ts` |
 | `server/items.ts` | Abfragen der Positionen-Seite: `listItemRows`, `getItemDetail`, `applyCategoryToSameText`, Ausschließen und wieder Einbeziehen (`excludeItem`, `includeItem`); Datenbank als Parameter, Tests in `items.test.ts` |
 | `server/forecast-api.ts` | Endpunkt `GET /forecast` (`forecastRoutes(db, today)`, eingebunden am Ende von `api.ts`): lädt die gezählten Positionen des letzten Jahres (`forecastLines` über `listItemRows`) und rechnet mit `shared/forecast.ts`; Tests in `forecast-api.test.ts` |
 | `server/test-env.ts` | Nur für Tests: Umgebung (Mock, eigener Datenordner) vor allen Testdateien, geladen über `bunfig.toml` (`[test] preload`) – `bun test` lädt alle Dateien in einen Prozess, und `config.ts` liest die Umgebung nur einmal |
@@ -68,6 +69,7 @@ iPhone/Browser ──HTTP──▶ Hono-Server ──▶ SQLite (data/haushaltsb
 | `web/src/ui.tsx` | Wiederverwendbare Bausteine (Held, Sheet, Signal-Aktion, Kacheln, Liste, Aufklapper, Suchfeld, Status, Chips, Umschalter, Tabellenköpfe, Kategorie-Auswahl), siehe `docs/DESIGN.md` |
 | `web/src/palette.ts` | Kategorienfarben für Hell und Dunkel, Zuordnung per `key`, Name oder Datenbankfarbe |
 | `web/src/theme.ts` | Darstellung System/Hell/Dunkel (localStorage, `theme-color`); gewählt auf der Seite Einstellungen (`pages/Einstellungen.tsx`) und auf der Anmeldeseite |
+| `web/src/manual-entry.tsx` | Sheet „Ohne Bon eintragen“ (`ManualEntrySheet`) und der Hinweis danach (`ManualSavedNote`), benutzt vom Hochladen und von der Bon-Liste (PLAN.md Abschnitt 27) |
 | `web/src/receipt-checks.tsx` | Datum, Duplikat, Fremdwährung: Kennzeichen für Listen, Hinweise mit Knöpfen (Bon-Detail und Prüfliste), weitere Angaben, Beträge in Belegwährung |
 | `web/src/api-cost.tsx` | API-Kosten: Kennzeichen und Abschnitt im Bon-Detail, Zeile in der Auswertung, `usd()` |
 | `web/src/period.ts` | Zeitraum der Auswertung in der Adresse (`usePeriod`, `useRange`), zuletzt gesehener Zeitraum für die Navigation (`sessionStorage` `hb-period`), Monate mit Bons einmal für alle (`useMonths`, `loadMonths`, `GET /months`) |
@@ -133,6 +135,7 @@ Datei, nur wenn ein Foto oder Bon gelöscht wird.
 | 13 | Regelschlüssel ohne unsichtbare Zeichen (PLAN.md Abschnitt 23): `rule_key` in `items` und `rules` neu gerechnet. Regeln folgen ihren Artikeln; treffen sich mehrere, bleibt je Spalte der einzige oder gemeinsame Wert, ein Widerspruch wird leer, eine Regel ohne Wert entfällt. Alles andere bleibt, auch Texte und Lesungen |
 | 14 | Nachlesen nachholen (PLAN.md Abschnitt 22): `photos.catch_up` und `catch_up_line`; vorhandene Fotos bleiben `NULL` (haben nie gewartet) |
 | 15 | Ein Upload, drei Bilder (PLAN.md Abschnitt 24): `photos.original_file` und `preview_file`; vorhandene Fotos bleiben `NULL` (kein Original, Vorschau beim ersten Abruf), keine Datei wird angelegt oder verschoben |
+| 16 | Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27): `receipts.origin` (`photo`/`manual`); alle vorhandenen Bons sind `photo`, sonst ändert sich nichts |
 
 - **`photos`** – ein hochgeladenes Foto. `batch_id` und `seq` halten Upload und Reihenfolge
   fest, `hint` (`auto`/`continue`/`new`) den Wunsch aus der Kamera, `status` den Stand:
@@ -168,6 +171,9 @@ Datei, nur wenn ein Foto oder Bon gelöscht wird.
     `duplicate_dismissed` („Kein Duplikat“ des Nutzers, dann wird nie mehr markiert).
   - `euro_cents` (abgebuchter Euro-Betrag; `NULL` = nicht umgerechnet) und
     `printed_total_original_cents` (gedruckte Summe in der Belegwährung nach dem Umrechnen).
+  - Seit Schritt 16: `origin` (`photo` oder `manual`). `manual` ist ein Einkauf ohne Bon, von Hand eingetragen
+    (PLAN.md Abschnitt 27): keine Fotos, `date_source = user`, keine gedruckte Summe, Positionen mit
+    `photo_id = NULL`. Sonst ein Bon wie jeder andere – er zählt über dieselben Abfragen.
 - **`items`** – eine Bon-Zeile: Originaltext, ausgeschriebener Name, Preis in Cent,
   Kategorie (oder `NULL` = unklassifiziert), Vermutung und Sicherheit des Modells,
   Lesestatus `read_status` (`ok`/`uncertain`/`unreadable`), `overlap`. Seit Schema v3
@@ -626,6 +632,9 @@ Die Summe gilt als richtig gelesen, wenn die sichtbaren Zeilen (Artikel, Rabatte
 auf den Cent die gedruckte Summe ergeben – auch wenn einzelne Zeilen als unsicher markiert sind,
 denn ein falsch gelesener Preis würde die Summe brechen. Gerechnet wird in der Belegwährung.
 
+Ein Eintrag von Hand (`origin = manual`) hat keine gedruckte Summe: `no_total` und `sum_mismatch` gibt es für
+ihn nicht, ohne Position bleibt `no_items`.
+
 Status und Gründe werden bei jeder Abfrage berechnet und nicht gespeichert.
 
 ## Datum (PLAN.md Abschnitt 4)
@@ -682,6 +691,11 @@ Setzt der Nutzer ein Datum (auch „Stimmt so“ = dasselbe Datum), gilt `date_s
   `notDuplicate`). Gelöscht wird nie automatisch. Geprüft wird nach jedem Anhängen, Trennen und
   Zusammenführen, nach Änderungen an Händler, Datum oder Summe und nach dem Löschen eines Bons.
   `DuplicateInfo` liefert das erste Foto beider Bons (`ownPhotoUrl`, `photoUrl`) für den Vergleich.
+- **Einträge von Hand** (`origin = manual`, PLAN.md Abschnitt 27) sind nie das Original: Zwei Einträge von Hand
+  werden nie verglichen, und neben einem fotografierten Bon gilt der Bon – auch ein später hochgeladener und auch
+  einer ohne gelesene Summe (`findDuplicate` lässt Einträge von Hand als Original aus, `adoptPartials` prüft sie wie
+  Teilfotos). `checks.ts` fragt `origin` nur ab, wenn es die Spalte schon gibt: Die Schritte 5, 8 und 11 rufen die
+  Datei vor Schritt 16 auf.
 
 ## Fremdwährung (PLAN.md Abschnitt 6)
 

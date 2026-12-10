@@ -848,9 +848,12 @@ function DuplicateQuestion({ r, ctx }: { r: ReviewReceipt; ctx: Ctx }) {
   const { busy, act } = ctx
   const [confirm, setConfirm] = useState(false)
   const d = r.duplicate!
+  // Eintrag von Hand, den es auch als fotografierten Bon gibt (PLAN.md Abschnitt 27): Er hat kein Foto.
+  const manual = r.origin === 'manual'
+  const own = manual ? 'Dein Eintrag' : 'Dieser Bon'
   const other = [merchantName(d.merchant), d.date ? dateLong(d.date) : null, eur(d.totalCents)].filter(Boolean).join(' · ')
   const both: ViewerPhoto[] = []
-  if (d.ownPhotoUrl) both.push({ src: d.ownPhotoUrl, label: 'Dieser Bon' })
+  if (d.ownPhotoUrl) both.push({ src: d.ownPhotoUrl, label: own })
   if (d.photoUrl) both.push({ src: d.photoUrl, label: 'Anderer Bon' })
   const frame = (url: string | null, label: string) => (
     <figure className="rv-dup-fig">
@@ -867,7 +870,7 @@ function DuplicateQuestion({ r, ctx }: { r: ReviewReceipt; ctx: Ctx }) {
           </span>
         </button>
       ) : (
-        <div className="rv-dup-photo rv-dup-none">kein Foto</div>
+        <div className="rv-dup-photo rv-dup-none">{manual && label === own ? 'von Hand' : 'kein Foto'}</div>
       )}
       <figcaption className="rv-fig-cap">{label}</figcaption>
     </figure>
@@ -883,33 +886,35 @@ function DuplicateQuestion({ r, ctx }: { r: ReviewReceipt; ctx: Ctx }) {
         content: (
           <>
             <p className="sh-p">
-              {d.match === 'sure'
-                ? 'Händler, Tag, Uhrzeit, Summe und Bon- oder TSE-Nummer stimmen überein.'
-                : 'Vieles stimmt überein, aber nicht alles – vielleicht derselbe Bon, zweimal fotografiert.'}{' '}
+              {manual
+                ? 'Händler, Tag und Betrag passen zu einem fotografierten Bon – vielleicht hast du den Einkauf von Hand eingetragen und den Bon später doch fotografiert.'
+                : d.match === 'sure'
+                  ? 'Händler, Tag, Uhrzeit, Summe und Bon- oder TSE-Nummer stimmen überein.'
+                  : 'Vieles stimmt überein, aber nicht alles – vielleicht derselbe Bon, zweimal fotografiert.'}{' '}
               Doppelte Bons zählen nicht mit, bis du entscheidest. Gelöscht wird nie automatisch.
             </p>
             <InfoList
               items={[
-                ['Dieser Bon', `${merchantName(r.merchant)} · ${dateLong(r.date)} · ${moneyOf(r).amount(r.printedTotalCents ?? r.itemsTotalCents)}`],
+                [own, `${merchantName(r.merchant)} · ${dateLong(r.date)} · ${moneyOf(r).amount(r.printedTotalCents ?? r.itemsTotalCents)}`],
                 ['Anderer Bon', other],
               ]}
             />
             <p className="sh-p">
-              <Link to={`/bons/${r.id}`}>Diesen Bon ansehen</Link> · <Link to={`/bons/${d.receiptId}`}>Anderen Bon ansehen</Link>
+              <Link to={`/bons/${r.id}`}>{manual ? 'Eintrag ansehen' : 'Diesen Bon ansehen'}</Link> · <Link to={`/bons/${d.receiptId}`}>Anderen Bon ansehen</Link>
             </p>
           </>
         ),
       }}
       media={
         <div className="rv-dup">
-          {frame(d.ownPhotoUrl, 'Dieser Bon')}
+          {frame(d.ownPhotoUrl, own)}
           {frame(d.photoUrl, 'Anderer Bon')}
         </div>
       }
-      question="Ist das derselbe Bon?"
+      question={manual ? 'Ist das derselbe Einkauf?' : 'Ist das derselbe Bon?'}
       sub={
         <>
-          {d.match === 'sure' ? 'Derselbe Bon wie ' : 'Sieht aus wie '}
+          {manual ? 'Dein Eintrag von Hand sieht aus wie ' : d.match === 'sure' ? 'Derselbe Bon wie ' : 'Sieht aus wie '}
           <Link to={`/bons/${d.receiptId}`} className="rv-link">
             {other}
           </Link>
@@ -934,7 +939,12 @@ function DuplicateQuestion({ r, ctx }: { r: ReviewReceipt; ctx: Ctx }) {
         </>
       ) : (
         <>
-          <AnswerYes title="Ja, doppelt" sub="Diesen Bon löschen, der andere bleibt" disabled={busy} onClick={() => setConfirm(true)} />
+          <AnswerYes
+            title="Ja, doppelt"
+            sub={manual ? 'Meinen Eintrag löschen, der Bon bleibt' : 'Diesen Bon löschen, der andere bleibt'}
+            disabled={busy}
+            onClick={() => setConfirm(true)}
+          />
           <AnswerAlt disabled={busy} onClick={() => act.patchReceipt(r, { notDuplicate: true }, 'kein Duplikat – zählt mit')}>
             Nein, mitzählen
           </AnswerAlt>

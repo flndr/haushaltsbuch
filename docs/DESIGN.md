@@ -547,6 +547,14 @@ die beide Seiten zeigen), `q-` (Warteschlange), `qj-` („Aus mehreren Fotos“)
   Fotos darunter als Zweitknöpfe; nach einer Aufnahme das letzte Foto mit „Bon geht weiter“ / „Nächster Bon“ / „Fertig
   mit der Kamera“; beim Senden Schritt 1 (je Foto ein Stück) und Schritt 2 (Balken in MB). Tipps (gute Fotos, lange
   Bons, nicht lesbar, volle Größe bis 12 MP, Seite schließen) stehen hinter dem „i“.
+- **Ohne Bon eintragen** (PLAN.md Abschnitt 27, `manual-entry.tsx`, Klassen `me-` und `.up-manual`): leise dritte
+  Aktion unter Kamera und Aus Fotos (Stift, nur im leeren Helden) und Zeile unter „Mehr“ in der Bon-Liste. Sheet mit
+  einem großen Feld (Betrag, `.me-amount`), darunter Kategorie, „Was?“, „Weitere Position“ (jede Position dann mit
+  Nummer und Kreuz, ab der zweiten eine feine Linie darüber, rechts „Zusammen“), Händler mit Vorschlägen, Datum,
+  Hauptknopf „Eintragen“. Fehler stehen unter ihrem Feld (Amber-Rahmen, „!“ und Text). Danach ein Hinweis wie beim
+  Hochladen (Haken, „Eingetragen: Händler · Betrag“, „Zum Eintrag“; „!“ statt Haken, wenn es den Einkauf schon als
+  Bon gibt). Ein Eintrag von Hand ist nie Amber, solange nichts offen ist: im Helden des Bons die Fläche „Von Hand
+  eingetragen“ mit Stift statt Haken (nichts wurde geprüft), in Listen der Zusatz „von Hand“.
 - Darunter Hinweise als Karten (`.up-note`: Haken „N Fotos hochgeladen“ mit Weg zur Warteschlange, „!“ „nicht
   lesbar“), „Schon hochgeladen“ als Liste mit dem gespeicherten Foto und „Zum Bon“, dann die Kacheln der Auswahl
   (`.up-tile`, drei Spalten am Handy): Größe bzw. „Bon 1 · 2“, „wartet“, abgedunkelt mit Bogen „wird vorbereitet“,

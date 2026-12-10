@@ -83,13 +83,28 @@ interface FactsRow {
   tse_number: string | null
   duplicate_of: number | null
   duplicate_dismissed: number
+  /** manual = von Hand eingetragen, ohne Bon (PLAN.md Abschnitt 27) */
+  origin: 'photo' | 'manual'
 }
 
-const FACTS_SQL = `
+const WITH_ORIGIN = new WeakSet<Database>()
+
+/**
+ * Gibt es `receipts.origin` schon? Die Spalte kommt mit Schritt 16, und ältere Schritte der Migration rufen
+ * diese Datei vorher auf. Gemerkt wird nur ein Ja – die Spalte kann im selben Lauf noch dazukommen.
+ */
+function hasOrigin(db: Database): boolean {
+  if (WITH_ORIGIN.has(db)) return true
+  const found = (db.prepare('PRAGMA table_info(receipts)').all() as Array<{ name: string }>).some((c) => c.name === 'origin')
+  if (found) WITH_ORIGIN.add(db)
+  return found
+}
+
+const factsSql = (db: Database) => `
 SELECT r.id, r.merchant, r.date, r.date_source, r.date_issue, r.time,
   coalesce(r.printed_total_original_cents, r.printed_total_cents) AS total,
   (SELECT sum(coalesce(i.price_original_cents, i.price_cents)) FROM items i WHERE i.receipt_id = r.id AND i.overlap = 0) AS line_total,
-  r.receipt_number, r.tse_number, r.duplicate_of, r.duplicate_dismissed
+  r.receipt_number, r.tse_number, r.duplicate_of, r.duplicate_dismissed, ${hasOrigin(db) ? 'r.origin' : "'photo'"} AS origin
 FROM receipts r`
 
 function linesOf(db: Database, receiptId: number): Line[] {
@@ -130,13 +145,17 @@ function compare(db: Database, a: FactsRow, b: FactsRow, bFacts: DuplicateFacts)
  * (`ranksBefore`: Bons mit Summe vor Teilfotos ohne Summe, sonst der ältere). Ohne Zeitfenster:
  * Ein Bon kann Tage später noch einmal fotografiert werden. Ein sicherer Treffer geht vor einem
  * möglichen; sonst gilt der erste in dieser Reihenfolge.
+ *
+ * Ein Eintrag von Hand (PLAN.md Abschnitt 27) ist nie das Original: Zwei Einträge von Hand hat der Nutzer beide
+ * gewollt (zweimal beim Bäcker am selben Tag), und neben einem fotografierten Bon gilt der Bon. Für einen Eintrag
+ * von Hand steht deshalb jeder fotografierte Bon vor ihm, auch ein später hochgeladener.
  */
 export function findDuplicate(db: Database, receiptId: number): { of: number; match: DuplicateMatch } | null {
-  const self = db.prepare(`${FACTS_SQL} WHERE r.id = ?`).get(receiptId) as FactsRow | null
+  const self = db.prepare(`${factsSql(db)} WHERE r.id = ?`).get(receiptId) as FactsRow | null
   if (!self) return null
   const selfFacts = facts(self, linesOf(db, receiptId))
-  const others = (db.prepare(`${FACTS_SQL} WHERE r.id <> ? AND r.duplicate_of IS NULL ORDER BY r.id`).all(receiptId) as FactsRow[])
-    .filter((o) => ranksBefore(rankOf(o), rankOf(self)))
+  const others = (db.prepare(`${factsSql(db)} WHERE r.id <> ? AND r.duplicate_of IS NULL ORDER BY r.id`).all(receiptId) as FactsRow[])
+    .filter((o) => o.origin !== 'manual' && (self.origin === 'manual' || ranksBefore(rankOf(o), rankOf(self))))
     .sort((x, y) => (ranksBefore(rankOf(x), rankOf(y)) ? -1 : 1))
   let possible: { of: number; match: DuplicateMatch } | null = null
   for (const other of others) {
@@ -158,14 +177,18 @@ function setDuplicate(db: Database, receiptId: number, found: { of: number; matc
 /**
  * Teilfotos ohne Summe, die noch als eigener Bon zählen, mit einem Bon mit Summe vergleichen: Kam das
  * Teilfoto zuerst, ist es das Duplikat des später hochgeladenen vollständigen Bons, nicht umgekehrt.
+ * Genauso Einträge von Hand (sie haben nie eine gedruckte Summe): Wird der Bon später doch fotografiert, ist
+ * der Eintrag das Duplikat – auch neben einem fotografierten Bon ohne Summe.
  */
 function adoptPartials(db: Database, receiptId: number): void {
-  const self = db.prepare(`${FACTS_SQL} WHERE r.id = ?`).get(receiptId) as FactsRow | null
-  if (!self || self.total === null || self.duplicate_of !== null) return
-  const partials = db
-    .prepare(`${FACTS_SQL} WHERE r.id <> ? AND r.duplicate_of IS NULL AND r.duplicate_dismissed = 0
+  const self = db.prepare(`${factsSql(db)} WHERE r.id = ?`).get(receiptId) as FactsRow | null
+  if (!self || self.origin === 'manual' || self.duplicate_of !== null) return
+  const partials = (
+    db
+      .prepare(`${factsSql(db)} WHERE r.id <> ? AND r.duplicate_of IS NULL AND r.duplicate_dismissed = 0
       AND coalesce(r.printed_total_original_cents, r.printed_total_cents) IS NULL ORDER BY r.id`)
-    .all(receiptId) as FactsRow[]
+      .all(receiptId) as FactsRow[]
+  ).filter((p) => self.total !== null || p.origin === 'manual')
   if (partials.length === 0) return
   const selfFacts = facts(self, linesOf(db, receiptId))
   for (const partial of partials) {
@@ -181,7 +204,7 @@ function adoptPartials(db: Database, receiptId: number): void {
  * Prüft einen Bon auf Duplikate und speichert das Ergebnis (`duplicate_of`, `duplicate_match`).
  * Hat der Nutzer „Kein Duplikat“ gesagt (duplicate_dismissed), bleibt es dabei. Gelöscht wird nie.
  * Wird der Bon selbst ein Duplikat, suchen die Bons, die bisher auf ihn zeigten, ein neues Original;
- * bleibt er Original und hat eine Summe, prüft er Teilfotos ohne Summe (`adoptPartials`).
+ * bleibt er Original, prüft er Teilfotos ohne Summe (nur mit eigener Summe) und Einträge von Hand (`adoptPartials`).
  */
 export function refreshDuplicate(db: Database, receiptId: number): void {
   const row = db.prepare('SELECT duplicate_dismissed FROM receipts WHERE id = ?').get(receiptId) as { duplicate_dismissed: number } | null
@@ -218,7 +241,7 @@ export function deleteReceiptRow(db: Database, receiptId: number): void {
  */
 export function recheckAllDuplicates(db: Database): void {
   db.exec('UPDATE receipts SET duplicate_of = NULL, duplicate_match = NULL')
-  const rows = (db.prepare(`${FACTS_SQL} ORDER BY r.id`).all() as FactsRow[]).sort((x, y) => (ranksBefore(rankOf(x), rankOf(y)) ? -1 : 1))
+  const rows = (db.prepare(`${factsSql(db)} ORDER BY r.id`).all() as FactsRow[]).sort((x, y) => (ranksBefore(rankOf(x), rankOf(y)) ? -1 : 1))
   for (const row of rows) {
     if (row.duplicate_dismissed) continue
     setDuplicate(db, row.id, findDuplicate(db, row.id))

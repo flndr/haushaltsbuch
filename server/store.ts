@@ -290,7 +290,7 @@ SELECT r.id, r.merchant, r.date, r.time, r.printed_total_cents AS printedTotalCe
   (SELECT count(*) FROM photos p WHERE p.receipt_id = r.id) AS photoCount,
   EXISTS (SELECT 1 FROM photos p WHERE p.receipt_id = r.id AND p.status <> 'done') AS pending,
   r.date_source AS dateSource, r.date_issue AS dateIssue, r.duplicate_of AS duplicateOf, r.duplicate_match AS duplicateMatch,
-  r.currency, r.euro_cents AS euroCents, r.excluded,
+  r.currency, r.euro_cents AS euroCents, r.excluded, r.origin,
   -- Kopf auf dem ersten Foto laut Lesung; ohne Lesung gilt er als vorhanden („Teil fehlt?“)
   coalesce((SELECT json_extract(p.extraction, '$.hasHeader') FROM photos p WHERE p.receipt_id = r.id ORDER BY p.position, p.id LIMIT 1), 1) AS firstHasHeader
 FROM receipts r
@@ -336,6 +336,7 @@ function toSummary(row: SummaryRow, exclusion: ReceiptExclusion): ReceiptSummary
     duplicate: row.duplicateOf !== null ? (duplicateMatch ?? 'possible') : null,
     foreignCurrency: foreign,
     dateIssue: row.dateIssue,
+    manual: row.origin === 'manual',
   })
   return {
     ...rest,

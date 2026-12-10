@@ -541,6 +541,20 @@ describe('receiptStatus', () => {
       reasons: ['sum_mismatch'],
     })
   })
+  it('verlangt bei einem Eintrag von Hand keine gedruckte Summe, aber Positionen', () => {
+    expect(receiptStatus({ printedTotalCents: null, itemsTotalCents: 400, itemCount: 1, problemCount: 0, manual: true })).toEqual({
+      status: 'ok',
+      statusReason: null,
+      reasons: [],
+    })
+    expect(receiptStatus({ printedTotalCents: null, itemsTotalCents: 0, itemCount: 0, problemCount: 0, manual: true })).toEqual({
+      status: 'check',
+      statusReason: 'Keine Positionen eingetragen',
+      reasons: ['no_items'],
+    })
+    // Duplikat und Fremdwährung gelten wie bei jedem Bon.
+    expect(receiptStatus({ printedTotalCents: null, itemsTotalCents: 400, itemCount: 1, problemCount: 0, manual: true, duplicate: 'possible' }).reasons).toEqual(['duplicate'])
+  })
   it('verlangt eine gedruckte Summe', () => {
     expect(receiptStatus({ printedTotalCents: null, itemsTotalCents: 500, itemCount: 2, problemCount: 0 }).reasons).toEqual(['no_total'])
   })

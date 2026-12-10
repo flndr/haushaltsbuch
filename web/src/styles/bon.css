@@ -2123,3 +2123,13 @@ button.photo-frame {
   margin: 0;
   font: 700 19px/1.2 var(--f-display);
 }
+
+/* Von Hand eingetragen (PLAN.md Abschnitt 27): Stift statt Haken im Helden – nichts wurde geprüft */
+.bn-sumfill-pen {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+}

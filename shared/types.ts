@@ -213,8 +213,16 @@ export interface ReadingDifference {
   otherCents: number | null
 }
 
+/** Woher ein Bon stammt: photo = von Fotos gelesen, manual = ohne Bon von Hand eingetragen (PLAN.md Abschnitt 27). */
+export type ReceiptOrigin = 'photo' | 'manual'
+
 export interface ReceiptSummary {
   id: number
+  /**
+   * manual = Einkauf ohne Bon, von Hand eingetragen: keine Fotos, keine gedruckte Summe (`printedTotalCents` immer
+   * null, nie der Grund `no_total`), Datum immer vom Nutzer. Lässt sich nicht zusammensetzen oder trennen.
+   */
+  origin: ReceiptOrigin
   merchant: string | null
   /** Kaufdatum laut Bon. */
   date: string | null
@@ -316,7 +324,8 @@ export interface ReceiptChecks {
 export interface Item {
   id: number
   receiptId: number
-  photoId: number
+  /** Foto, auf dem die Zeile steht; null bei einem Eintrag von Hand (Bon ohne Fotos) */
+  photoId: number | null
   /** Text genau wie auf dem Bon. */
   rawText: string
   /** Vom Modell ausgeschriebener Produktname. */
@@ -1140,10 +1149,33 @@ export interface ItemCreate {
   categoryId?: number | null
 }
 
+/** Einkauf ohne Bon von Hand eintragen (`POST /receipts`, PLAN.md Abschnitt 27). */
+export interface ManualReceiptCreate {
+  /** null oder leer = nicht angegeben */
+  merchant?: string | null
+  /** YYYY-MM-DD, von 2000 bis übermorgen */
+  date: string
+  /** mindestens eine, höchstens 50 Positionen */
+  items: ManualItemCreate[]
+}
+
+export interface ManualItemCreate {
+  /** Was gekauft wurde; ohne Namen ist `categoryId` Pflicht und die Kategorie steht als Text (lernt und erbt nichts) */
+  name?: string | null
+  /** nie 0; negativ = Abzug */
+  priceCents: number
+  /** null = nicht gewählt: gemerkte Regel zum Namen, sonst offen (Prüfliste) */
+  categoryId?: number | null
+}
+
 export interface ReceiptPatch {
   merchant?: string | null
-  /** Ein gesetztes Datum gilt als vom Nutzer (auch dasselbe = „Stimmt so“); null = wieder automatisch. */
+  /**
+   * Ein gesetztes Datum gilt als vom Nutzer (auch dasselbe = „Stimmt so“); null = wieder automatisch (nicht bei
+   * einem Eintrag von Hand: 400).
+   */
   date?: string | null
+  /** Nicht bei einem Eintrag von Hand (400) – seine Summe ist die der Positionen. */
   printedTotalCents?: number | null
   /** Abgebuchter Euro-Betrag bei Fremdwährung: rechnet alle Zeilen anteilig um; null = Umrechnung zurücknehmen. */
   euroCents?: number | null
@@ -1668,6 +1700,12 @@ GET    /photos/:id/preview             -> image/jpeg  Vorschau (deckt 320 × 420
 GET    /photos/:id/original            -> image/jpeg  Original, wie der Browser es geschickt hat (404 bei Fotos von
                                        vor dem 02.12.2026, die keins haben)
 GET    /receipts?from&to               -> ReceiptSummary[]  (neueste zuerst)
+POST   /receipts       ManualReceiptCreate -> ReceiptDetail  (Einkauf ohne Bon von Hand: Bon ohne Fotos mit origin
+                                       manual, ohne Modellaufruf; gewählte Kategorie zu einem Namen wird gemerkt
+                                       wie beim Einordnen; ist der Einkauf schon als Bon da, kommt er als
+                                       mögliches Duplikat zurück; 400 mit Satz bei Datum, fehlendem Betrag oder
+                                       Position ohne Namen und ohne Kategorie)
+GET    /merchants                      -> string[]  (bekannte Händlernamen als Vorschläge, häufigste zuerst)
 GET    /receipts/:id                   -> ReceiptDetail  (mit excludedLines und composition: Fotos von oben nach
                                        unten, je Nahtstelle die Zeilenpaare und die Herkunft auto/user)
 PATCH  /receipts/:id   ReceiptPatch    -> ReceiptDetail  (excluded = Schalter „Ganzen Bon ausschließen“; date nur von

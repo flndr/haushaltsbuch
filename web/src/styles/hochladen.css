@@ -767,3 +767,78 @@ a.qj-item > .icon {
     justify-self: start;
   }
 }
+
+/* ---- Ohne Bon eintragen (manual-entry.tsx, PLAN.md Abschnitt 27) ---- */
+
+/* leise dritte Aktion unter Kamera und Aus Fotos */
+.up-manual {
+  display: flex;
+  gap: 6px;
+  margin: 10px auto -6px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.me-form,
+.me-line {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.me-line {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Betrag: das eine große Feld des Formulars */
+.me-amount {
+  min-height: 60px;
+  font-size: 26px;
+}
+/* mehrere Positionen: jede mit Nummer und Kreuz, ab der zweiten mit einer feinen Linie darüber */
+.me-line-many {
+  position: relative;
+}
+.me-line-many + .me-line-many {
+  padding-top: 6px;
+  border-top: var(--bw-s) solid var(--line);
+}
+.me-legend {
+  float: left;
+  width: 100%;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  padding: 0;
+  margin-bottom: -8px;
+  color: var(--ink);
+  font: 600 15px/1.2 var(--f-text);
+}
+.me-remove {
+  position: absolute;
+  top: 0;
+  right: -8px;
+}
+.me-line-many + .me-line-many .me-remove {
+  top: 6px;
+}
+.me-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.me-total {
+  color: var(--muted);
+  font: 400 14px/1.2 var(--f-text);
+}
+.me-total b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.me-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}

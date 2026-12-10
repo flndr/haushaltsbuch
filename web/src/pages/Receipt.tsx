@@ -267,10 +267,12 @@ function lineSummary(r: ReceiptDetail, { amount: eur }: Money): { counts: string
 }
 
 /** Ergebnis der Summenprüfung: Zeilen gegen die gedruckte Summe. */
-type SumState = { kind: 'ok' } | { kind: 'diff'; diff: number } | { kind: 'none' } | { kind: 'empty' }
+type SumState = { kind: 'ok' } | { kind: 'diff'; diff: number } | { kind: 'none' } | { kind: 'empty' } | { kind: 'manual' }
 
 function sumState(r: ReceiptDetail): SumState {
   if (r.items.length === 0) return { kind: 'empty' }
+  // Von Hand eingetragen (PLAN.md Abschnitt 27): Es gibt keine gedruckte Summe, mit der sich vergleichen ließe.
+  if (r.origin === 'manual') return { kind: 'manual' }
   if (r.printedTotalCents == null) return { kind: 'none' }
   const diff = r.itemsTotalCents - r.printedTotalCents
   return diff === 0 ? { kind: 'ok' } : { kind: 'diff', diff }
@@ -309,6 +311,20 @@ function SumBody({ r, onEdit }: { r: ReceiptDetail; onEdit: () => void }) {
   const s = sumState(r)
   const summary = lineSummary(r, money)
   const hidden = r.composition.sumCheck
+  const manual = r.origin === 'manual'
+  if (manual)
+    return (
+      <div className="bn-sum-body">
+        <InfoList items={[['Aus den Positionen', <span className="num">{money.amount(r.itemsTotalCents)}</span>], ...(summary.amounts ? [['Positionen', summary.amounts] as [ReactNode, ReactNode]] : [])]} />
+        <p className="sh-p">
+          {s.kind === 'empty'
+            ? 'Es ist keine Position eingetragen. Füge eine hinzu oder lösche den Eintrag.'
+            : 'Von Hand eingetragen, ohne Bon: Die Summe ist die der Positionen – es gibt keine gedruckte Summe zum Vergleichen.'}
+          {duplicateNote(r)}
+        </p>
+        <ExcludedPart r={r} />
+      </div>
+    )
   const items: [ReactNode, ReactNode][] = [
     ['Auf dem Bon', <span className="num">{r.printedTotalCents == null ? 'nicht gelesen' : money.amount(r.printedTotalCents)}</span>],
     ['Aus den Zeilen', <span className="num">{money.amount(r.itemsTotalCents)}</span>],
@@ -355,7 +371,16 @@ function SumFill({ r, onClick }: { r: ReceiptDetail; onClick: () => void }) {
   let mark: ReactNode
   let title: string
   let sub: string
-  if (s.kind === 'ok') {
+  if (s.kind === 'manual') {
+    // kein Zeichen für „geprüft“: ein Stift statt des Hakens
+    mark = (
+      <span className="bn-sumfill-pen" aria-hidden="true">
+        <Icon name="pen" size={18} />
+      </span>
+    )
+    title = 'Von Hand eingetragen'
+    sub = `Ohne Bon · Summe aus ${plural(r.items.length, 'Position', 'Positionen')}`
+  } else if (s.kind === 'ok') {
     mark = <Mark tone="ok" />
     title = 'Summe stimmt'
     sub = `Gelesen und gedruckt: ${money.amount(r.printedTotalCents!)}`
@@ -376,8 +401,8 @@ function SumFill({ r, onClick }: { r: ReceiptDetail; onClick: () => void }) {
     sub = `Aus den Zeilen ${money.amount(r.itemsTotalCents)}`
   } else {
     mark = <Mark tone="hint" />
-    title = 'Keine Positionen erkannt'
-    sub = 'Position von Hand hinzufügen oder Bon löschen'
+    title = r.origin === 'manual' ? 'Keine Positionen eingetragen' : 'Keine Positionen erkannt'
+    sub = r.origin === 'manual' ? 'Position hinzufügen oder Eintrag löschen' : 'Position von Hand hinzufügen oder Bon löschen'
   }
   return (
     <button type="button" className="hero-fill bn-sumfill" aria-haspopup="dialog" onClick={onClick}>
@@ -1056,6 +1081,7 @@ function MetaForm({ r, busy, focusTotal, onSave }: { r: ReceiptDetail; busy: boo
   const [date, setDate] = useState(r.date ?? '')
   const [total, setTotal] = useState(centsToInput(r.printedTotalCents))
   const [invalid, setInvalid] = useState(false)
+  const manual = r.origin === 'manual'
   const totalRef = useRef<HTMLInputElement>(null)
   // „Summe laut Bon ändern“ / „Der Bon ist vollständig“: Fokus ins Feld, nachdem das Sheet geöffnet ist
   useEffect(() => {
@@ -1092,26 +1118,29 @@ function MetaForm({ r, busy, focusTotal, onSave }: { r: ReceiptDetail; busy: boo
           Datum
           {r.dateIssue && <Badge tone="uncertain">{r.dateIssue === 'missing' ? 'geschätzt' : 'unsicher'}</Badge>}
         </span>
-        <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        {/* Ein Eintrag von Hand braucht ein Datum (kein Foto, aus dem es sich schätzen ließe) und hat keine Summe laut Bon. */}
+        <input className="input" type="date" required={manual} value={date} onChange={(e) => setDate(e.target.value)} />
       </label>
-      <label className="field">
-        <span className="field-label">Summe laut Bon ({money.unit})</span>
-        <input
-          id={`meta-${r.id}-total`}
-          className="input input-num"
-          inputMode="decimal"
-          placeholder="0,00"
-          ref={totalRef}
-          aria-invalid={invalid || undefined}
-          value={total}
-          onChange={(e) => setTotal(e.target.value)}
-        />
-        {invalid && (
-          <span className="field-error">
-            <Icon name="bang" size={12} strokeWidth={2.8} /> Betrag wie 23,91 eingeben
-          </span>
-        )}
-      </label>
+      {!manual && (
+        <label className="field">
+          <span className="field-label">Summe laut Bon ({money.unit})</span>
+          <input
+            id={`meta-${r.id}-total`}
+            className="input input-num"
+            inputMode="decimal"
+            placeholder="0,00"
+            ref={totalRef}
+            aria-invalid={invalid || undefined}
+            value={total}
+            onChange={(e) => setTotal(e.target.value)}
+          />
+          {invalid && (
+            <span className="field-error">
+              <Icon name="bang" size={12} strokeWidth={2.8} /> Betrag wie 23,91 eingeben
+            </span>
+          )}
+        </label>
+      )}
       <button type="submit" className="btn btn-primary btn-big" disabled={busy}>
         Angaben speichern
       </button>
@@ -1261,6 +1290,8 @@ export default function ReceiptPage() {
   const money = moneyOf(r)
   const photos = sortedPhotos(r)
   const title = r.merchant ?? 'Unbekannter Händler'
+  // Von Hand eingetragen (PLAN.md Abschnitt 27): keine Fotos, keine Summe laut Bon, kein Modellaufruf
+  const manual = r.origin === 'manual'
 
   // Ausgeschlossenes muss nie eingeordnet werden: In einem ganz ausgeschlossenen Bon ist nichts offen.
   // Offen = Kategorie offen, Rabatt ohne Bezug oder Gesundheit offen (das Modell war unsicher).
@@ -1518,8 +1549,15 @@ export default function ReceiptPage() {
   const factItems: [ReactNode, ReactNode][] = [
     ...receiptFactItems(r),
     ...(r.merchantType ? [['Händlerart', MERCHANT_TYPE_LABEL[r.merchantType]] as [ReactNode, ReactNode]] : []),
-    ['Summe der Zeilen', <span className="num">{money.amount(r.itemsTotalCents)}</span>],
-    ['Summe laut Bon', <span className="num">{r.printedTotalCents == null ? '–' : money.amount(r.printedTotalCents)}</span>],
+    ...(manual
+      ? ([
+          ['Herkunft', 'Von Hand eingetragen, ohne Bon'],
+          ['Summe der Positionen', <span className="num">{money.amount(r.itemsTotalCents)}</span>],
+        ] as [ReactNode, ReactNode][])
+      : ([
+          ['Summe der Zeilen', <span className="num">{money.amount(r.itemsTotalCents)}</span>],
+          ['Summe laut Bon', <span className="num">{r.printedTotalCents == null ? '–' : money.amount(r.printedTotalCents)}</span>],
+        ] as [ReactNode, ReactNode][])),
   ]
   const summaryAmounts = lineSummary(r, money).amounts
   if (summaryAmounts) factItems.push(['Zeilen', summaryAmounts])
@@ -1531,60 +1569,65 @@ export default function ReceiptPage() {
   const details = (
     <section className="sec bn-details" aria-label="Details">
       <div className="acc">
-        <Disclosure title="Details" sub={r.merchantType ? `${MERCHANT_TYPE_LABEL[r.merchantType]} · Datum, Nummern` : 'Datum, Nummern, Summen'}>
+        <Disclosure title="Details" sub={manual ? 'Von Hand eingetragen · Datum, Summe' : r.merchantType ? `${MERCHANT_TYPE_LABEL[r.merchantType]} · Datum, Nummern` : 'Datum, Nummern, Summen'}>
           <InfoList items={factItems} />
           <button type="button" className="btn btn-small bn-acc-btn" onClick={() => setSheet({ kind: 'meta' })}>
             Angaben ändern
           </button>
         </Disclosure>
-        <Disclosure title="Fotos" sub={photos.length > 1 ? `${photos.length} Fotos · zusammengesetzt` : plural(photos.length, 'Foto', 'Fotos')}>
-          {photos.length > 1 && <h3 className="bn-acc-h">Aus {photos.length} Fotos zusammengesetzt</h3>}
-          {photos.length === 0 ? (
-            <p className="muted">Keine Fotos.</p>
-          ) : (
-            <div className={'bn-parts' + (photos.length === 1 ? ' is-one' : '')}>
+        {/* Ein Eintrag von Hand hat weder Fotos noch Modellaufrufe. */}
+        {!manual && (
+          <>
+            <Disclosure title="Fotos" sub={photos.length > 1 ? `${photos.length} Fotos · zusammengesetzt` : plural(photos.length, 'Foto', 'Fotos')}>
+              {photos.length > 1 && <h3 className="bn-acc-h">Aus {photos.length} Fotos zusammengesetzt</h3>}
+              {photos.length === 0 ? (
+                <p className="muted">Keine Fotos.</p>
+              ) : (
+                <div className={'bn-parts' + (photos.length === 1 ? ' is-one' : '')}>
+                  {photos.map((p, i) => (
+                    <figure key={p.id}>
+                      <button type="button" className="bn-part" aria-label={`Foto ${i + 1} in voller Größe öffnen`} onClick={(e) => viewer(i, e.currentTarget)}>
+                        <img src={p.imageUrl} alt={`Foto ${i + 1} des Bons`} loading="lazy" />
+                      </button>
+                      <figcaption>{photoCaption(p, i)}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+              {photos.length > 1 && (
+                <p className="bn-note">
+                  {r.composition.sumCheck.hiddenLines > 0
+                    ? `${plural(r.composition.sumCheck.hiddenLines, 'Zeile stand', 'Zeilen standen')} auf beiden Fotos und ${r.composition.sumCheck.hiddenLines === 1 ? 'zählt' : 'zählen'} nur einmal. `
+                    : 'Keine Zeile stand auf beiden Fotos. '}
+                  {compositionOrigin(r).replace(/^./, (c) => c.toUpperCase())}.
+                </p>
+              )}
               {photos.map((p, i) => (
-                <figure key={p.id}>
-                  <button type="button" className="bn-part" aria-label={`Foto ${i + 1} in voller Größe öffnen`} onClick={(e) => viewer(i, e.currentTarget)}>
-                    <img src={p.imageUrl} alt={`Foto ${i + 1} des Bons`} loading="lazy" />
-                  </button>
-                  <figcaption>{photoCaption(p, i)}</figcaption>
-                </figure>
+                <ReadingInfo key={p.id} photo={p} label={photos.length > 1 ? `Foto ${i + 1}` : undefined} />
               ))}
-            </div>
-          )}
-          {photos.length > 1 && (
-            <p className="bn-note">
-              {r.composition.sumCheck.hiddenLines > 0
-                ? `${plural(r.composition.sumCheck.hiddenLines, 'Zeile stand', 'Zeilen standen')} auf beiden Fotos und ${r.composition.sumCheck.hiddenLines === 1 ? 'zählt' : 'zählen'} nur einmal. `
-                : 'Keine Zeile stand auf beiden Fotos. '}
-              {compositionOrigin(r).replace(/^./, (c) => c.toUpperCase())}.
-            </p>
-          )}
-          {photos.map((p, i) => (
-            <ReadingInfo key={p.id} photo={p} label={photos.length > 1 ? `Foto ${i + 1}` : undefined} />
-          ))}
-          <div className="bn-btn-row">
-            {photos.length > 1 && (
-              <>
-                <button type="button" className="btn btn-small" onClick={() => setSheet({ kind: 'seams' })}>
-                  <Icon name="join" size={16} strokeWidth={2.2} />
-                  Nahtstelle ansehen
+              <div className="bn-btn-row">
+                {photos.length > 1 && (
+                  <>
+                    <button type="button" className="btn btn-small" onClick={() => setSheet({ kind: 'seams' })}>
+                      <Icon name="join" size={16} strokeWidth={2.2} />
+                      Nahtstelle ansehen
+                    </button>
+                    <button type="button" className="btn btn-small" disabled={busy} onClick={() => setSheet({ kind: 'split' })}>
+                      <Icon name="scissors" size={16} strokeWidth={2} />
+                      Trennen
+                    </button>
+                  </>
+                )}
+                <button type="button" className="btn btn-small" disabled={busy} onClick={() => setSheet({ kind: 'merge' })}>
+                  Mit anderem Bon zusammensetzen
                 </button>
-                <button type="button" className="btn btn-small" disabled={busy} onClick={() => setSheet({ kind: 'split' })}>
-                  <Icon name="scissors" size={16} strokeWidth={2} />
-                  Trennen
-                </button>
-              </>
-            )}
-            <button type="button" className="btn btn-small" disabled={busy} onClick={() => setSheet({ kind: 'merge' })}>
-              Mit anderem Bon zusammensetzen
-            </button>
-          </div>
-        </Disclosure>
-        <Disclosure title="API-Kosten" sub={<CostSub r={r} />}>
-          <ReceiptApiCost r={r} />
-        </Disclosure>
+              </div>
+            </Disclosure>
+            <Disclosure title="API-Kosten" sub={<CostSub r={r} />}>
+              <ReceiptApiCost r={r} />
+            </Disclosure>
+          </>
+        )}
       </div>
     </section>
   )
@@ -1687,7 +1730,7 @@ export default function ReceiptPage() {
           </div>
         </Sheet>
 
-        <Sheet open={sheet?.kind === 'sum'} onClose={close} title={sumState(r).kind === 'ok' ? 'Summe stimmt' : 'Summe'}>
+        <Sheet open={sheet?.kind === 'sum'} onClose={close} title={manual ? 'Von Hand eingetragen' : sumState(r).kind === 'ok' ? 'Summe stimmt' : 'Summe'}>
           <SumBody r={r} onEdit={() => setSheet({ kind: 'meta', focusTotal: true })} />
         </Sheet>
 
@@ -1696,13 +1739,13 @@ export default function ReceiptPage() {
           {deleteAsk ? (
             <div className="bn-confirm" role="group" aria-labelledby="bn-del-q">
               <p id="bn-del-q" className="bn-confirm-q">
-                Diesen Bon mit allen Positionen und Fotos löschen?
+                {manual ? 'Diesen Eintrag mit allen Positionen löschen?' : 'Diesen Bon mit allen Positionen und Fotos löschen?'}
               </p>
               <p>Das lässt sich nicht rückgängig machen.</p>
               <div className="bn-confirm-btns">
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={removeReceipt}>
                   <Icon name="trash" size={18} strokeWidth={2} />
-                  Bon löschen
+                  {manual ? 'Eintrag löschen' : 'Bon löschen'}
                 </button>
                 <button type="button" className="btn" onClick={() => setDeleteAsk(false)}>
                   Abbrechen
@@ -1711,9 +1754,16 @@ export default function ReceiptPage() {
             </div>
           ) : (
             <ul className="bn-menu">
-              <MenuItem icon="receipts" title="Angaben ändern" sub="Händler, Datum, Summe laut Bon" onClick={() => setSheet({ kind: 'meta' })} />
-              <MenuItem icon="plus" title="Position hinzufügen" sub="Eine Zeile, die das Modell nicht gelesen hat" onClick={() => setSheet({ kind: 'add' })} />
-              <MenuItem icon="join" title="Mit anderem Bon zusammensetzen" sub="Für lange Bons auf mehreren Fotos" onClick={() => setSheet({ kind: 'merge' })} />
+              <MenuItem icon="receipts" title="Angaben ändern" sub={manual ? 'Händler, Datum' : 'Händler, Datum, Summe laut Bon'} onClick={() => setSheet({ kind: 'meta' })} />
+              <MenuItem
+                icon="plus"
+                title="Position hinzufügen"
+                sub={manual ? 'Noch etwas von diesem Einkauf' : 'Eine Zeile, die das Modell nicht gelesen hat'}
+                onClick={() => setSheet({ kind: 'add' })}
+              />
+              {!manual && (
+                <MenuItem icon="join" title="Mit anderem Bon zusammensetzen" sub="Für lange Bons auf mehreren Fotos" onClick={() => setSheet({ kind: 'merge' })} />
+              )}
               {photos.length > 1 && <MenuItem icon="scissors" title="Fotos trennen" sub="Falsch zusammengesetzt? Wieder zwei Bons" onClick={() => setSheet({ kind: 'split' })} />}
               <MenuItem
                 icon="excluded"
@@ -1728,12 +1778,17 @@ export default function ReceiptPage() {
                 disabled={busy}
                 onClick={() => patchReceipt({ excluded: !r.excluded }).then((ok) => ok && close())}
               />
-              <MenuItem icon="trash" title="Bon löschen" sub="Mit allen Positionen und Fotos" onClick={() => setDeleteAsk(true)} />
+              <MenuItem
+                icon="trash"
+                title={manual ? 'Eintrag löschen' : 'Bon löschen'}
+                sub={manual ? 'Mit allen Positionen' : 'Mit allen Positionen und Fotos'}
+                onClick={() => setDeleteAsk(true)}
+              />
             </ul>
           )}
         </Sheet>
 
-        <Sheet open={sheet?.kind === 'meta'} onClose={close} title="Angaben zum Bon">
+        <Sheet open={sheet?.kind === 'meta'} onClose={close} title={manual ? 'Angaben zum Einkauf' : 'Angaben zum Bon'}>
           {sheetError}
           {sheet?.kind === 'meta' && (
             <MetaForm

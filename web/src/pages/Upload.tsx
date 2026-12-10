@@ -4,10 +4,11 @@
 // passiert und was heute dazukam. Vorbereiten (photo-prep.ts: richtig herum, höchstens 12 MP) und Senden (api.upload).
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import type { GroupHint, UploadSkipped } from '../../../shared/types.ts'
+import type { GroupHint, ReceiptDetail, UploadSkipped } from '../../../shared/types.ts'
 import { api, errorText } from '../api.ts'
 import { MAX_UPLOAD_BYTES } from '../../../shared/photo.ts'
 import { megabytes, plural } from '../format.ts'
+import { ManualEntrySheet, ManualSavedNote } from '../manual-entry.tsx'
 import { ALL_RECEIPTS } from '../period.ts'
 import { preparePhoto, type PrepareResult } from '../photo-prep.ts'
 import { Bang, Empty, ErrorBox, Hero, Icon, Mark, SectionHead, SignalAction, StepMark, Tile } from '../ui.tsx'
@@ -224,6 +225,9 @@ export default function UploadPage() {
   const [transfer, setTransfer] = useState<TransferInfo | null>(null)
   // Nach dem Hochladen stehen geblieben (alles schon bekannt oder einige Fotos nicht lesbar): so viele kamen neu dazu
   const [added, setAdded] = useState(0)
+  // Ohne Bon eintragen (PLAN.md Abschnitt 27): Sheet offen, und was zuletzt eingetragen wurde
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualSaved, setManualSaved] = useState<ReceiptDetail | null>(null)
   const uploading = busy !== null
   const queue = useQueue()
 
@@ -245,6 +249,7 @@ export default function UploadPage() {
     setSkipped([])
     setTransfer(null)
     setAdded(0)
+    setManualSaved(null)
     const before = pickedRef.current.length
     const list: Picked[] = Array.from(files).map((file, i) => ({
       key: nextKey++,
@@ -456,6 +461,10 @@ export default function UploadPage() {
         <h2 className="up-t">Bon fotografieren</h2>
         <p className="hero-sent">Lange Bons in mehreren Fotos – die App setzt sie selbst zusammen.</p>
         {pickButtons}
+        <button type="button" className="link-button up-manual" aria-haspopup="dialog" onClick={() => setManualOpen(true)}>
+          <Icon name="pen" size={17} />
+          Ohne Bon eintragen
+        </button>
       </Hero>
     )
   }
@@ -471,6 +480,7 @@ export default function UploadPage() {
           {hero}
           <ErrorBox onRetry={todo > 0 && !uploading ? upload : undefined}>{error}</ErrorBox>
           <TransferDone info={transfer} added={added} queueLink={added > 0} />
+          <ManualSavedNote receipt={manualSaved} />
           {failedCount > 0 && (
             <div className="up-note" role="status">
               <Mark tone="hint" />
@@ -570,6 +580,14 @@ export default function UploadPage() {
           <TodaySide q={queue} />
         </aside>
       </div>
+      <ManualEntrySheet
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        onSaved={(r) => {
+          setManualSaved(r)
+          setManualOpen(false)
+        }}
+      />
     </div>
   )
 }

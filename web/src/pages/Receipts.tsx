@@ -7,9 +7,10 @@
 // `BonRow`.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import type { ReceiptSummary } from '../../../shared/types.ts'
+import type { ReceiptDetail, ReceiptSummary } from '../../../shared/types.ts'
 import { api, useLoad } from '../api.ts'
 import { MONTHS_LONG, dateLong, dateShort, eurNum, plural } from '../format.ts'
+import { ManualEntrySheet, ManualSavedNote } from '../manual-entry.tsx'
 import { monthRange } from '../../../shared/positions.ts'
 import { quickRange } from '../../../shared/period.ts'
 import { periodPhrase, today, useMonths, useMonthsSettled, usePeriod, usePeriodContext } from '../period.ts'
@@ -100,6 +101,9 @@ export function ReceiptStatusBadge({ r }: { r: ReceiptSummary }) {
         <Badge tone="hint" title={r.statusReason ?? undefined}>
           {reason}
         </Badge>
+      ) : r.origin === 'manual' ? (
+        // Ohne Bon eingetragen: keine gedruckte Summe, die stimmen könnte (PLAN.md Abschnitt 27)
+        <Badge tone="neutral">von Hand</Badge>
       ) : (
         r.problemCount === 0 && <Badge tone="ok">Summe stimmt</Badge>
       )}
@@ -171,6 +175,7 @@ export function BonRow({ r, showDate = false }: { r: ReceiptSummary; showDate?: 
   const bits: string[] = []
   if (showDate) bits.push(dateShort(r.date))
   bits.push(plural(r.itemCount, 'Position', 'Positionen'))
+  if (r.origin === 'manual') bits.push('von Hand')
   if (r.photoCount > 1) bits.push(`${r.photoCount} Fotos`)
   const tags: ReactNode[] = []
   if (need) tags.push(<SignalTag key="n">{need}</SignalTag>)
@@ -260,6 +265,9 @@ function ReceiptList() {
   const [params, setParams] = useSearchParams()
   const wide = useMediaQuery('(min-width: 1000px)')
   const [filterOpen, setFilterOpen] = useState(false)
+  // Ohne Bon eintragen (PLAN.md Abschnitt 27): Sheet offen, und was zuletzt eingetragen wurde
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualSaved, setManualSaved] = useState<ReceiptDetail | null>(null)
 
   const month = period.mode === 'month' ? `${period.year}-${String(period.month + 1).padStart(2, '0')}` : null
   const q = params.get('q') ?? ''
@@ -382,6 +390,9 @@ function ReceiptList() {
       <SectionHead id="bl-mehr" title="Mehr" />
       <ul className="list">
         <li>
+          <Row onClick={() => setManualOpen(true)} name="Ohne Bon eintragen" sub="Einkauf von Hand, wenn es keinen Kassenzettel gibt" amount={<Icon name="pen" size={18} />} />
+        </li>
+        <li>
           <Row to="/queue" name="Warteschlange" sub="Fotos der letzten 24 Stunden" amount={<Icon name="chevRight" size={18} />} />
         </li>
         <li>
@@ -497,6 +508,7 @@ function ReceiptList() {
           {wide && data !== undefined && more}
         </div>
         <div className="bl-main">
+          <ManualSavedNote receipt={manualSaved} />
           {list}
           {!wide && data !== undefined && more}
         </div>
@@ -522,6 +534,15 @@ function ReceiptList() {
           {filterChips}
         </div>
       </Sheet>
+      <ManualEntrySheet
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        onSaved={(r) => {
+          setManualSaved(r)
+          setManualOpen(false)
+          reload()
+        }}
+      />
 
     </div>
   )

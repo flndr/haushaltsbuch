@@ -210,7 +210,7 @@ export function DateIssue({ r, busy, onPatch, idBase }: { r: Checked; busy: bool
 }
 
 /** Beide Fotos nebeneinander (oben angeschnitten, Tippen öffnet den Betrachter mit beiden), damit die Entscheidung leicht fällt. */
-function DuplicatePhotos({ d }: { d: DuplicateInfo }) {
+function DuplicatePhotos({ d, manual = false }: { d: DuplicateInfo; manual?: boolean }) {
   if (!d.ownPhotoUrl && !d.photoUrl) return null
   const both: ViewerPhoto[] = []
   if (d.ownPhotoUrl) both.push({ src: d.ownPhotoUrl, label: 'Dieser Bon' })
@@ -233,7 +233,7 @@ function DuplicatePhotos({ d }: { d: DuplicateInfo }) {
           </span>
         </button>
       ) : (
-        <div className="photo-frame dup-photo-none">{label}: kein Foto</div>
+        <div className="photo-frame dup-photo-none">{manual && label === 'Dieser Bon' ? 'Dein Eintrag: von Hand, ohne Foto' : `${label}: kein Foto`}</div>
       )}
     </figure>
   )
@@ -249,6 +249,8 @@ export function DuplicateIssue({ r, busy, onPatch, onDelete, idBase }: IssueProp
   const d = r.duplicate
   if (!r.reasons.includes('duplicate') || !d) return null
   const titleId = `${idBase}-dup`
+  // Eintrag von Hand, den es auch als fotografierten Bon gibt (PLAN.md Abschnitt 27)
+  const manual = r.origin === 'manual'
   return (
     <section className="issue issue-hint" aria-labelledby={titleId}>
       <h3 id={titleId} className="issue-title">
@@ -256,17 +258,17 @@ export function DuplicateIssue({ r, busy, onPatch, onDelete, idBase }: IssueProp
         {d.match === 'sure' ? 'Doppelt' : 'Möglicherweise doppelt'}
       </h3>
       <p className="issue-text">
-        {d.match === 'sure' ? 'Derselbe Bon wie ' : 'Sieht aus wie '}
+        {manual ? 'Diesen Einkauf gibt es vielleicht schon als Bon: ' : d.match === 'sure' ? 'Derselbe Bon wie ' : 'Sieht aus wie '}
         <Link to={`/bons/${d.receiptId}`} className="issue-link">
           {[d.merchant ?? 'Unbekannter Händler', d.date ? dateLong(d.date) : null, eur(d.totalCents)].filter(Boolean).join(' · ')}
         </Link>
-        . Dieser Bon zählt nicht mit, bis du entscheidest.
+        . {manual ? 'Dein Eintrag von Hand' : 'Dieser Bon'} zählt nicht mit, bis du entscheidest.
       </p>
-      <DuplicatePhotos d={d} />
+      <DuplicatePhotos d={d} manual={manual} />
       <div className="issue-actions">
         <button type="button" className="btn" disabled={busy} onClick={onDelete}>
           <Icon name="trash" size={18} strokeWidth={2} />
-          Doppelt – diesen Bon löschen
+          {manual ? 'Doppelt – meinen Eintrag löschen' : 'Doppelt – diesen Bon löschen'}
         </button>
         <button type="button" className="btn" disabled={busy} onClick={() => onPatch({ notDuplicate: true })}>
           <Icon name="ok" size={14} strokeWidth={2.8} />
@@ -379,6 +381,32 @@ export function ReceiptIssues({ r, busy, onPatch, onDelete }: IssueProps) {
 export function receiptFactItems(r: Checked & { time: string | null; receiptNumber: string | null; tseNumber: string | null }): [ReactNode, ReactNode][] {
   const converted = r.euroCents != null && r.currency && r.currency !== 'EUR'
   const rate = converted && r.originalTotalCents ? r.originalTotalCents / r.euroCents! : null
+  // Von Hand eingetragen (PLAN.md Abschnitt 27): Es gibt nichts Gedrucktes – nur das Datum und ob es den Einkauf
+  // auch als fotografierten Bon gibt.
+  if (r.origin === 'manual') {
+    return [
+      [
+        'Datum',
+        <>
+          <span className="num">{dateLong(r.date)}</span>
+          <span className="facts-sub">von dir eingetragen</span>
+        </>,
+      ],
+      [
+        'Duplikat',
+        r.duplicate ? (
+          <>
+            gibt es vielleicht schon als Bon –{' '}
+            <Link to={`/bons/${r.duplicate.receiptId}`} className="issue-link">
+              Bon öffnen
+            </Link>
+          </>
+        ) : (
+          'keins erkannt'
+        ),
+      ],
+    ]
+  }
   const items: [ReactNode, ReactNode][] = [
     [
       'Datum',

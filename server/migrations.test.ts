@@ -689,7 +689,7 @@ describe('Schritt Ein Upload, drei Bilder', () => {
     migrate(db, { backupDir: tempDir(), steps: migrations.filter((m) => m.version < step.version) })
     const before = db.prepare('SELECT * FROM photos ORDER BY id').all() as Array<Record<string, unknown>>
     expect(before.length).toBeGreaterThan(0)
-    migrate(db, { backupDir: tempDir() })
+    migrate(db, { backupDir: tempDir(), steps: migrations.filter((m) => m.version <= step.version) })
     expect(userVersion(db)).toBe(step.version)
     const after = db.prepare('SELECT * FROM photos ORDER BY id').all() as Array<Record<string, unknown>>
     expect(after).toEqual(before.map((p) => ({ ...p, original_file: null, preview_file: null })))
@@ -699,6 +699,35 @@ describe('Schritt Ein Upload, drei Bilder', () => {
       preview_file: 'a.jpg',
     })
     expect(db.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' })
+  })
+})
+
+describe('Schritt Einkauf ohne Bon von Hand eintragen', () => {
+  const step = migrations.find((m) => m.name === 'Einkauf ohne Bon von Hand eintragen')!
+
+  it('ergänzt die Herkunft am Bon; alle vorhandenen Bons stammen von Fotos, sonst ändert sich nichts', () => {
+    expect(step.version).toBe(16)
+    const db = legacyDatabase()
+    migrate(db, { backupDir: tempDir(), steps: migrations.filter((m) => m.version < step.version) })
+    const before = db.prepare('SELECT * FROM receipts ORDER BY id').all() as Array<Record<string, unknown>>
+    const items = db.prepare('SELECT * FROM items ORDER BY id').all()
+    expect(before.length).toBeGreaterThan(0)
+    migrate(db, { backupDir: tempDir(), steps: migrations.filter((m) => m.version <= step.version) })
+    expect(userVersion(db)).toBe(step.version)
+    expect(db.prepare('SELECT * FROM receipts ORDER BY id').all()).toEqual(before.map((r) => ({ ...r, origin: 'photo' })))
+    expect(db.prepare('SELECT * FROM items ORDER BY id').all()).toEqual(items)
+    db.prepare("INSERT INTO receipts (merchant, date, date_source, origin) VALUES ('Bäckerei Korn', '2026-11-20', 'user', 'manual')").run()
+    expect(() => db.exec("UPDATE receipts SET origin = 'geraten'")).toThrow()
+    expect(db.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' })
+  })
+
+  it('ältere Schritte prüfen Duplikate, bevor es die Spalte gibt', () => {
+    // Die Schritte 5, 8 und 11 rufen checks.ts auf (`refreshDuplicate`, `recheckAllDuplicates`) – auf einer alten
+    // Datenbank, also ohne `origin`. Der ganze Weg von ganz vorn muss durchlaufen.
+    const db = legacyDatabase()
+    migrate(db, { backupDir: tempDir() })
+    expect(userVersion(db)).toBe(latest)
+    expect(columns(db, 'receipts')).toContain('origin')
   })
 })
 

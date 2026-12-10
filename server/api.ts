@@ -39,6 +39,7 @@ import { MAX_MONTHS, monthCount, monthTotals, RECEIPT_SWITCH_OFF_SQL, receiptExc
 import { allCategories, db, otherCategoryId } from './db.ts'
 import { photoProblem } from './image.ts'
 import { normalizeKind } from './lines.ts'
+import { createManualReceipt, MANUAL_MAX_ITEMS, ManualError, merchantNames } from './manual.ts'
 import { deriveImages, originalPath, previewFile, removePhotoFiles, writePhotoFiles, type PhotoFiles } from './photo-files.ts'
 import { captureOrder, dayInZone, receiptDateProblem, ruleKey } from './logic.ts'
 import { HEALTH_VALUES, OTHER_CATEGORY_KEY } from './migrations.ts'
@@ -410,9 +411,47 @@ api.get('/receipts', (c) => {
 
 api.get('/receipts/:id', (c) => c.json(receiptOr404(idParam(c.req.param('id')))))
 
+/**
+ * Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27): ein Bon ohne Fotos mit seinen Positionen, ohne
+ * Modellaufruf. Eine gewählte Kategorie zu einem eingegebenen Namen wird gemerkt wie beim Einordnen von Hand.
+ */
+api.post('/receipts', async (c) => {
+  const input = await body(
+    c,
+    z.object({
+      merchant: typedText.pipe(z.string().max(100)).nullable().optional(),
+      date: isoDate,
+      items: z
+        .array(z.object({ name: typedText.pipe(z.string().max(200)).nullable().optional(), priceCents: cents, categoryId: z.number().int().nullable().optional() }))
+        .min(1)
+        .max(MANUAL_MAX_ITEMS),
+    }),
+  )
+  const dateProblem = receiptDateProblem(input.date, today())
+  if (dateProblem) fail(400, dateProblem)
+  try {
+    const receiptId = db.transaction(() => {
+      const created = createManualReceipt(db, {
+        merchant: input.merchant ?? null,
+        date: input.date,
+        items: input.items.map((i) => ({ name: i.name ?? null, priceCents: i.priceCents, categoryId: i.categoryId ?? null })),
+      })
+      for (const pick of created.chosen) if (rememberByDefault(pick.categoryId)) rememberRule(pick.ruleKey, pick.categoryId)
+      return created.receiptId
+    })()
+    return c.json(receiptOr404(receiptId))
+  } catch (err) {
+    if (err instanceof ManualError) fail(400, err.message)
+    throw err
+  }
+})
+
+/** Bekannte Händlernamen als Vorschläge fürs Eintragen von Hand, die häufigsten zuerst. */
+api.get('/merchants', (c) => c.json(merchantNames(db)))
+
 api.patch('/receipts/:id', async (c) => {
   const id = idParam(c.req.param('id'))
-  receiptOr404(id)
+  const receipt = receiptOr404(id)
   const patch = await body(
     c,
     z.object({
@@ -426,6 +465,11 @@ api.patch('/receipts/:id', async (c) => {
   )
   const dateProblem = patch.date ? receiptDateProblem(patch.date, today()) : null
   if (dateProblem) fail(400, dateProblem)
+  if (receipt.origin === 'manual') {
+    // Ohne Fotos gibt es nichts, woraus sich ein Datum schätzen oder eine Summe ablesen ließe.
+    if (patch.date === null) fail(400, 'Ein Eintrag von Hand braucht ein Datum')
+    if (patch.printedTotalCents != null) fail(400, 'Ein Eintrag von Hand hat keine gedruckte Summe – ändere die Beträge der Positionen')
+  }
   try {
     db.transaction(() => {
       if (patch.merchant !== undefined) db.prepare('UPDATE receipts SET merchant = ? WHERE id = ?').run(patch.merchant || null, id)
@@ -471,9 +515,9 @@ api.get('/receipts/:id/merge-candidates', (c) => {
 
 /** Zweiter Bon und, falls vorgegeben, welcher der beiden oben ist (sonst erkennt der Server die Richtung). */
 function mergePair(id: number, withId: number, upper: number | undefined): void {
-  receiptOr404(id)
-  receiptOr404(withId)
+  const manual = receiptOr404(id).origin === 'manual' || receiptOr404(withId).origin === 'manual'
   if (id === withId) fail(400, 'Ein Bon kann nicht mit sich selbst zusammengeführt werden')
+  if (manual) fail(400, 'Ein Eintrag von Hand hat keine Fotos und lässt sich nicht zusammensetzen')
   if (upper !== undefined && upper !== id && upper !== withId) fail(400, 'Oben kann nur einer der beiden Bons stehen')
 }
 

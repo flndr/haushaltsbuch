@@ -3374,6 +3374,184 @@ describe('Auswertung über beliebige Zeiträume (PLAN.md Abschnitt 26)', () => {
   })
 })
 
+describe('Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27)', () => {
+  const create = (body: unknown, status = 200) => send<ReceiptDetail>('POST', '/receipts', body, status)
+
+  it('legt einen Bon ohne Fotos an, der sofort zählt und nichts zu klären hat', async () => {
+    const day = addDays(today(), -1)
+    const backwaren = await categoryId('backwaren')
+    const before = await getJson<StatsResponse>(`/stats?from=${day}&to=${day}`)
+    const r = await create({ merchant: 'Bäckerei Korn', date: day, items: [{ priceCents: 400, categoryId: backwaren }] })
+    expect(r).toMatchObject({
+      origin: 'manual',
+      merchant: 'Bäckerei Korn',
+      date: day,
+      dateSource: 'user',
+      dateIssue: null,
+      printedTotalCents: null,
+      itemsTotalCents: 400,
+      itemCount: 1,
+      photoCount: 0,
+      photos: [],
+      status: 'ok',
+      statusReason: null,
+      reasons: [],
+      counted: true,
+      missingPart: null,
+      openCount: 0,
+      duplicateOf: null,
+    })
+    expect(r.items).toMatchObject([{ rawText: 'Backwaren', name: 'Backwaren', priceCents: 400, categoryId: backwaren, categorySource: 'user', photoId: null, kind: 'item' }])
+    expect(await summaryOf(r.id)).toMatchObject({ origin: 'manual', status: 'ok', counted: true })
+
+    const after = await getJson<StatsResponse>(`/stats?from=${day}&to=${day}`)
+    expect(after.totalCents - before.totalCents).toBe(400)
+    expect(after.receiptCount - before.receiptCount).toBe(1)
+    expect((after.byCategory.find((c) => c.categoryId === backwaren)?.cents ?? 0) - (before.byCategory.find((c) => c.categoryId === backwaren)?.cents ?? 0)).toBe(400)
+    // Positionen-Seite: dieselbe Zeile, ohne Foto
+    const rows = await getJson<ItemsResponse>(`/items?from=${day}&to=${day}`)
+    expect(rows.items.some((i) => i.receiptId === r.id && i.paidCents === 400)).toBe(true)
+    // Kein Modellaufruf, also auch keine API-Kosten
+    expect((await getJson<ReceiptApiCost>(`/receipts/${r.id}/api-cost`)).calls).toEqual([])
+    expect(await getJson<string[]>('/merchants')).toContain('Bäckerei Korn')
+    // Fotografierte Bons tragen die Herkunft photo.
+    const [photoId] = await runPhotos('vonhand-vergleich.jpg')
+    expect((await summaryOf(receiptOf(photoId!))).origin).toBe('photo')
+  })
+
+  it('ohne Händler und mit mehreren Positionen; eine Position ohne Kategorie und ohne Regel liegt in der Prüfliste, ohne Foto', async () => {
+    const day = addDays(today(), -2)
+    const r = await create({
+      date: day,
+      items: [
+        { name: 'Marktstand Honigglas', priceCents: 650 },
+        { name: 'Marktstand Tomaten', priceCents: 250, categoryId: await categoryId('obst-gemuese') },
+      ],
+    })
+    expect(r).toMatchObject({ merchant: null, itemsTotalCents: 900, itemCount: 2, openCount: 1, unclassifiedCount: 1, status: 'ok' })
+    const review = await getJson<ReviewResponse>('/review')
+    const open = review.groups.flatMap((g) => g.items).find((i) => i.receiptId === r.id)!
+    expect(open).toMatchObject({ rawText: 'Marktstand Honigglas', photo: null, lineNo: null, mark: null, after: { rawText: 'Marktstand Tomaten' } })
+    // In der Prüfliste eingeordnet, zählt sie wie jede andere.
+    await send('POST', '/review/assign', { itemIds: [open.id], categoryId: await categoryId('vorraete-fertiges'), remember: true })
+    expect((await getJson<ReceiptDetail>(`/receipts/${r.id}`)).openCount).toBe(0)
+  })
+
+  it('merkt sich eine gewählte Kategorie zum Namen – nicht „Sonstiges“ und nicht für Positionen ohne Namen', async () => {
+    const day = addDays(today(), -3)
+    const backwaren = await categoryId('backwaren')
+    const sonstiges = await categoryId('sonstiges')
+    await create({ merchant: 'Bäckerei Korn', date: day, items: [{ name: 'Vonhand Laugenbrezel', priceCents: 120, categoryId: backwaren }] })
+    await create({ merchant: 'Kiosk', date: day, items: [{ name: 'Vonhand Parkschein', priceCents: 300, categoryId: sonstiges }] })
+    await create({ merchant: 'Bäckerei Korn', date: day, items: [{ priceCents: 400, categoryId: backwaren }] })
+    const again = await create({
+      merchant: 'Bäckerei Korn',
+      date: addDays(day, -1),
+      items: [
+        { name: 'Vonhand Laugenbrezel', priceCents: 120 },
+        { name: 'Vonhand Parkschein', priceCents: 300 },
+        { name: 'Backwaren', priceCents: 400 },
+      ],
+    })
+    expect(again.items.map((i) => [i.categoryId, i.categorySource])).toEqual([
+      [backwaren, 'rule'],
+      [null, null],
+      [null, null],
+    ])
+  })
+
+  it('lehnt unbrauchbare Eingaben mit 400 ab und legt nichts an', async () => {
+    const count = () => (db.prepare("SELECT count(*) AS n FROM receipts WHERE origin = 'manual'").get() as { n: number }).n
+    const before = count()
+    const day = today()
+    const item = { name: 'Zeitung', priceCents: 250 }
+    await create({ merchant: 'Kiosk', date: addDays(day, 5), items: [item] }, 400)
+    await create({ merchant: 'Kiosk', date: '0026-11-20', items: [item] }, 400)
+    await create({ merchant: 'Kiosk', date: 'gestern', items: [item] }, 400)
+    await create({ merchant: 'Kiosk', items: [item] }, 400)
+    await create({ merchant: 'Kiosk', date: day, items: [] }, 400)
+    await create({ merchant: 'Kiosk', date: day, items: [{ name: 'Zeitung', priceCents: 0 }] }, 400)
+    await create({ merchant: 'Kiosk', date: day, items: [{ priceCents: 250 }] }, 400)
+    await create({ merchant: 'Kiosk', date: day, items: [{ name: '   ', priceCents: 250 }] }, 400)
+    await create({ merchant: 'Kiosk', date: day, items: [{ name: 'Zeitung', priceCents: 2.5 }] }, 400)
+    await create({ merchant: 'Kiosk', date: day, items: [{ name: 'Zeitung', priceCents: 250, categoryId: 999999 }] }, 400)
+    await create({ merchant: 'Kiosk', date: day, items: Array.from({ length: 51 }, () => item) }, 400)
+    expect(count()).toBe(before)
+    // übermorgen geht noch (wie beim Datum eines Bons)
+    await create({ merchant: 'Kiosk', date: addDays(day, 2), items: [item] })
+    expect(count()).toBe(before + 1)
+  })
+
+  it('lässt sich ändern wie ein Bon, aber nicht ohne Datum, nicht mit gedruckter Summe und nie zusammensetzen', async () => {
+    const day = addDays(today(), -4)
+    const r = await create({ merchant: 'Wochenmarkt Südplatz', date: day, items: [{ name: 'Vonhand Blumenstrauß', priceCents: 800 }] })
+    await send('PATCH', `/receipts/${r.id}`, { date: null }, 400)
+    await send('PATCH', `/receipts/${r.id}`, { printedTotalCents: 800 }, 400)
+    const moved = await send<ReceiptDetail>('PATCH', `/receipts/${r.id}`, { merchant: 'Wochenmarkt', date: addDays(day, -1) })
+    expect(moved).toMatchObject({ merchant: 'Wochenmarkt', date: addDays(day, -1), dateSource: 'user', status: 'ok' })
+    // Positionen wie an jedem Bon: hinzufügen (ohne Foto), ändern, löschen
+    const added = await send<Item>('POST', `/receipts/${r.id}/items`, { name: 'Vonhand Blumentopf', priceCents: 450 })
+    expect(added.photoId).toBeNull()
+    await send('PATCH', `/items/${added.id}`, { priceCents: 500 })
+    expect((await getJson<ReceiptDetail>(`/receipts/${r.id}`)).itemsTotalCents).toBe(1300)
+    for (const item of (await getJson<ReceiptDetail>(`/receipts/${r.id}`)).items) await api.request(`/items/${item.id}`, { method: 'DELETE' })
+    expect(await getJson<ReceiptDetail>(`/receipts/${r.id}`)).toMatchObject({ status: 'check', statusReason: 'Keine Positionen eingetragen', reasons: ['no_items'] })
+
+    // Zusammensetzen: weder als Kandidat noch als Ziel noch als Quelle
+    const [photoId] = await runPhotos('vonhand-zusammensetzen.jpg')
+    const photographed = receiptOf(photoId!)
+    expect(await getJson<MergeCandidate[]>(`/receipts/${r.id}/merge-candidates`)).toEqual([])
+    expect((await getJson<MergeCandidate[]>(`/receipts/${photographed}/merge-candidates`)).some((c) => c.receiptId === r.id)).toBe(false)
+    await send('POST', `/receipts/${r.id}/merge`, { intoReceiptId: photographed }, 400)
+    await send('POST', `/receipts/${photographed}/merge`, { intoReceiptId: r.id }, 400)
+    expect((await api.request(`/receipts/${photographed}/merge-preview?with=${r.id}`)).status).toBe(400)
+    expect((await getJson<ReceiptDetail>(`/receipts/${photographed}`)).photoCount).toBe(1)
+
+    expect((await api.request(`/receipts/${r.id}`, { method: 'DELETE' })).status).toBe(200)
+    expect((await api.request(`/receipts/${r.id}`)).status).toBe(404)
+  })
+
+  it('ein Foto hängt sich nie an einen Eintrag von Hand, auch nicht eine Fortsetzung ohne Kopf', async () => {
+    // Der Mock-Teil „teil2“ hat keinen Kopf und sucht einen offenen Bon darüber; ein Eintrag von Hand hat keine Summe.
+    const r = await create({ merchant: 'Testmarkt', date: today(), items: [{ name: 'BIO BANANEN', priceCents: 179 }, { name: 'VOLLKORNBROT', priceCents: 229 }] })
+    const [photoId] = await runPhotos('teil2-vonhand.jpg')
+    expect(receiptOf(photoId!)).not.toBe(r.id)
+    expect(await getJson<ReceiptDetail>(`/receipts/${r.id}`)).toMatchObject({ photoCount: 0, itemCount: 2, itemsTotalCents: 408 })
+    expect((await getJson<ReviewResponse>('/review')).joins.some((j) => j.upper.receiptId === r.id || j.lower.receiptId === r.id)).toBe(false)
+  })
+
+  it('wird der Bon doch noch fotografiert, zählt der Eintrag nicht mehr, bis der Nutzer entscheidet', async () => {
+    const day = today()
+    const before = await getJson<StatsResponse>(`/stats?from=${day}&to=${day}`)
+    const manual = await create({ merchant: 'Bäckerei Vonhand', date: day, items: [{ priceCents: 333, categoryId: await categoryId('backwaren') }] })
+    // Zwei gleiche Einträge am selben Tag zählen beide.
+    const second = await create({ merchant: 'Bäckerei Vonhand', date: day, items: [{ priceCents: 333, categoryId: await categoryId('backwaren') }] })
+    expect([manual.counted, second.counted]).toEqual([true, true])
+    await api.request(`/receipts/${second.id}`, { method: 'DELETE' })
+
+    storeReading('vonhand', reading(['VONHAND BROT', 'VONHAND KUCHEN'], { merchant: 'Bäckerei Vonhand', total: 3.33, receiptNumber: '5550001', time: '08:15' }))
+    const [photoId] = await runPhotos('lesung-vonhand.jpg')
+    const photographed = receiptOf(photoId!)
+    expect(await summaryOf(photographed)).toMatchObject({ duplicateOf: null, counted: true })
+    const flagged = await getJson<ReceiptDetail>(`/receipts/${manual.id}`)
+    expect(flagged).toMatchObject({ duplicateOf: photographed, counted: false, status: 'check', statusReason: 'Möglicherweise doppelt – zählt nicht mit' })
+    expect(flagged.duplicate).toMatchObject({ receiptId: photographed, match: 'possible', totalCents: 333, ownPhotoUrl: null })
+    const stats = await getJson<StatsResponse>(`/stats?from=${day}&to=${day}`)
+    expect(stats.totalCents - before.totalCents).toBe(333)
+    const review = await getJson<ReviewResponse>('/review')
+    expect(review.receipts.find((x) => x.id === manual.id)).toMatchObject({ origin: 'manual', photos: [], photoUrl: null })
+
+    // Ein dritter Eintrag kommt gleich als mögliches Duplikat zurück.
+    const late = await create({ merchant: 'Bäckerei Vonhand', date: day, items: [{ priceCents: 333, categoryId: await categoryId('backwaren') }] })
+    expect(late).toMatchObject({ duplicateOf: photographed, counted: false })
+    // „Kein Duplikat“: zwei Einkäufe mit gleichem Betrag – beide zählen.
+    const kept = await send<ReceiptDetail>('PATCH', `/receipts/${late.id}`, { notDuplicate: true })
+    expect(kept).toMatchObject({ duplicateOf: null, counted: true, status: 'ok' })
+    await api.request(`/receipts/${manual.id}`, { method: 'DELETE' })
+    expect((await getJson<StatsResponse>(`/stats?from=${day}&to=${day}`)).totalCents - before.totalCents).toBe(666)
+  })
+})
+
 // ---- Nachgespielt: ein echter Upload mit langen Bons (anonymisiert) ---------------------------------
 //
 // server/fixtures/teile-upload.json: 20 Lesungen eines echten Uploads (18 Bons, zwei lange Bons eines Discounters auf je

@@ -638,6 +638,16 @@ CREATE INDEX ai_usage_receipt ON ai_usage(receipt_id);
       db.exec('ALTER TABLE photos ADD COLUMN preview_file TEXT')
     },
   },
+  {
+    version: 16,
+    name: 'Einkauf ohne Bon von Hand eintragen',
+    up(db) {
+      // PLAN.md Abschnitt 27: Ein Einkauf ohne Bon ist ein Bon ohne Fotos. `origin` sagt es ausdrücklich, statt es
+      // aus „keine Fotos“ zu schließen: Für ihn gibt es keine gedruckte Summe zu prüfen, und zwei Einträge von Hand
+      // sind nie Duplikate voneinander. Alle vorhandenen Bons stammen von Fotos.
+      db.exec("ALTER TABLE receipts ADD COLUMN origin TEXT NOT NULL DEFAULT 'photo' CHECK (origin IN ('photo', 'manual'))")
+    },
+  },
 ]
 
 /** Wert, auf den sich mehrere Regeln einigen: Wo er fehlt, gelten die anderen; widersprechen sie sich, null. */

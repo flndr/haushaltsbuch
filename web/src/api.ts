@@ -9,6 +9,7 @@ import type {
   HealthTrendResponse,
   Item,
   ItemCreate,
+  ManualReceiptCreate,
   ItemDetail,
   ItemPatch,
   ItemsResponse,
@@ -162,6 +163,9 @@ export const api = {
   deletePhoto: (id: number) => request<Ok>('DELETE', `/photos/${id}`),
   receipts: (from?: string, to?: string) => request<ReceiptSummary[]>('GET', '/receipts' + qs({ from, to })),
   receipt: (id: number) => request<ReceiptDetail>('GET', `/receipts/${id}`),
+  /** Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27) */
+  createReceipt: (input: ManualReceiptCreate) => request<ReceiptDetail>('POST', '/receipts', input),
+  merchants: () => request<string[]>('GET', '/merchants'),
   patchReceipt: (id: number, patch: ReceiptPatch) => request<ReceiptDetail>('PATCH', `/receipts/${id}`, patch),
   deleteReceipt: (id: number) => request<Ok>('DELETE', `/receipts/${id}`),
   splitReceipt: (id: number, photoId: number) =>

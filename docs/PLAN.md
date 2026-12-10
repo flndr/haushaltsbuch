@@ -2183,3 +2183,78 @@ Monate, Monat davor, laufender Monat) zeigten danach im Helden genau den Betrag 
   da – zusammengefasst wird nur nach dem Namen wie auf der Positionen-Seite.
 - Die Oberfläche am iPhone in Safari (schmale Spalten antippen, seitliches Scrollen im Verlauf, Tipp auf das Diagramm
   der Prognosen) und mit echten Daten über mehr als drei Monate.
+
+## 27. Einkauf ohne Bon von Hand eintragen
+
+Auftrag des Besitzers (2026-12-10): Einkäufe, für die es keinen Kassenzettel gibt (Beispiel: ein paar Euro beim
+Bäcker), sollen sich von Hand eintragen lassen. Positionen an einem vorhandenen Bon nachtragen ging schon („Position
+hinzufügen“, `POST /receipts/:id/items`); es fehlte der Bon ohne Foto.
+
+### Entschieden
+
+- **Kein Modellaufruf** für Einträge von Hand. Die Kategorie wählt man im Formular; ohne Wahl gilt eine gemerkte Regel
+  zum Namen, sonst liegt die Position in der Prüfliste. Gesundheit und Produktart kommen aus Regel oder jüngstem Kauf
+  mit demselben Text, sonst über das vorhandene „Nachtragen“.
+- **Händler ist freiwillig.** Ohne Händler steht der Eintrag unter „Unbekannter Händler“ und wird nie als Duplikat
+  eines fotografierten Bons erkannt (dafür braucht es denselben Händler).
+- **Nicht in den Vorführdaten und nicht auf der Landingpage.**
+
+### Datenmodell
+
+Ein Eintrag von Hand ist ein gewöhnlicher Bon mit Positionen und ohne Fotos; Auswertung, Positionen, Gesundheit,
+Prognosen und Druck zählen ihn deshalb ohne Änderung (alle gehen über `items JOIN receipts LEFT JOIN photos`).
+Schritt 16 ergänzt `receipts.origin` (`photo`, Standard, oder `manual`) – ausdrücklich, statt es aus „keine Fotos“ zu
+schließen. Ein Eintrag von Hand hat das Datum des Nutzers (`date_source = user`), keine gedruckte Summe
+(`printed_total_cents` bleibt `NULL`; die Summe ist die der Positionen), keine Uhrzeit, keine Nummern, keine Währung.
+Seine Positionen haben kein Foto (`photo_id = NULL`).
+
+### Regeln (`server/manual.ts`, `POST /receipts`)
+
+- **Position mit Namen:** wie beim Hinzufügen am Bon – „Pfand“ wird eine Pfandzeile, „Rabatt 1,00“ ein Abzug
+  (`normalizeKind`). Eine gewählte Kategorie wird gemerkt wie beim Einordnen von Hand (nicht „Sonstiges“, nicht
+  „Ausgeschlossen“); „Ausgeschlossen“ schließt die Position aus.
+- **Position ohne Namen:** Die Kategorie ist Pflicht und steht als Text („Backwaren“). Der Regelschlüssel bleibt leer:
+  Die Position lernt keine Regel und erbt weder Gesundheit noch Produktart – ein „Backwaren“ beim Bäcker sagt nichts
+  über das nächste.
+- **Status:** `receiptStatus` vergleicht bei `manual` keine Summe (`no_total` und `sum_mismatch` gibt es nicht); ohne
+  Position bleibt `no_items` („Keine Positionen eingetragen“).
+- **Duplikate (`checks.ts`):** Ein Eintrag von Hand ist nie das Original. Zwei Einträge von Hand werden nie
+  verglichen – zweimal 4,00 € beim Bäcker am selben Tag hat der Nutzer beide gewollt. Wird der Bon später doch
+  fotografiert (gleicher Betrag, gleicher Händler, das Datum widerspricht nicht), ist der Eintrag das mögliche
+  Duplikat und zählt nicht mit, bis der Nutzer entscheidet – auch neben einem Bon ohne gelesene Summe und auch, wenn
+  der Bon schon da war (dann kommt der Eintrag gleich als mögliches Duplikat zurück). „Kein Duplikat“ bleibt.
+- **Ändern:** Händler, Datum, Positionen und Ausschließen wie bei jedem Bon. Nicht: Datum leeren (es gibt kein Foto,
+  aus dem es sich schätzen ließe), eine „Summe laut Bon“ setzen, zusammensetzen oder trennen (alle 400). Ein Foto hängt
+  sich nie an einen Eintrag von Hand: Die Suche nach offenen Teilen verlangt Fotos (`openReceiptIds`, `partOf`).
+- `GET /merchants` liefert die bekannten Händlernamen (häufigste zuerst) als Vorschläge, damit derselbe Bäcker nicht
+  in drei Schreibweisen in der Auswertung steht.
+
+### Oberfläche
+
+Formular im Sheet „Ohne Bon eintragen“ (`web/src/manual-entry.tsx`), erreichbar unter Kamera und Aus Fotos im
+Hochladen-Helden und unter „Mehr“ in der Bon-Liste: Betrag (groß, Zifferntastatur), Kategorie, „Was?“ (freiwillig),
+„Weitere Position“ (teilt einen Einkauf auf mehrere Kategorien, mit Summe), Händler (freiwillig, mit Vorschlägen),
+Datum (heute). Danach schließt das Sheet und ein Hinweis nennt Händler und Betrag mit Weg zum Eintrag; gibt es den
+Einkauf schon als Bon, sagt er das. Am Eintrag selbst: Held mit „Von Hand eingetragen“ (Stift statt Haken, kein Amber),
+keine Aufklapper „Fotos“ und „API-Kosten“, „Angaben ändern“ ohne Summe laut Bon, kein Zusammensetzen, „Eintrag
+löschen“. Listen zeigen „von Hand“. Die Frage in „Prüfen“ heißt „Ist das derselbe Einkauf?“ mit „Meinen Eintrag
+löschen, der Bon bleibt“. Die Druckausgabe führt Einträge von Hand wie Bons, ohne eigenes Kennzeichen.
+
+### Geprüft und nicht geprüft
+
+Ohne Modellaufrufe. Tests: `server/manual.test.ts` (anlegen, zählen, Regeln, Pfand und Rabatt, Ausschließen,
+Ablehnen, Duplikate in beiden Reihenfolgen, Händlerliste), `server/worker.test.ts` („Einkauf ohne Bon von Hand
+eintragen“: der Endpunkt mit Auswertung, Prüfliste, Merken, 400ern, Ändern, Zusammensetzen, einem Foto `teil2` und
+einem später fotografierten Bon), `receiptStatus`, Migration 16 (auch der ganze Weg von einer sehr alten Datenbank:
+Ältere Schritte prüfen Duplikate, bevor es die Spalte gibt). In headless Chromium mit dem Mock auf erfundenen
+Vorführdaten (`scripts/demo-data.ts`), 390 und 1440 px, hell und dunkel, echte Eingaben über das DevTools-Protokoll
+(Tippen bzw. Klick, Text; Auswahlfeld und Datumsfeld per Skript gesetzt), 72 Prüfungen: leeres Formular, der Bäcker
+(November genau 4,00 € höher, ein Bon mehr), Eintrag, Details, Menü, Bon-Liste, zwei Positionen mit einer offenen,
+Prüfliste, derselbe Einkauf wie ein fotografierter Bon. Keine Meldungen in der Konsole. Migration 16 auf einer Kopie
+der echten Datenbank: Sicherung angelegt, alle Zeilen aller Tabellen und die Auswertung über alles unverändert, jeder
+Bon `photo`, Integrität ok.
+
+**Nicht geprüft:** iPhone Safari (Zifferntastatur mit Komma im Betragsfeld, Vorschläge am Händlerfeld über
+`<datalist>`, natives Datumsfeld, Fokus im Betragsfeld nach dem Öffnen – iOS öffnet die Tastatur ohne Tippen nicht),
+VoiceOver, die Druckausgabe mit Einträgen von Hand (kein eigener Test, gleiche Abfragen wie jeder Bon), „Nachtragen“
+für Positionen von Hand mit dem echten Modell.

@@ -524,6 +524,8 @@ export interface StatusInput {
   /** Belegwährung, wenn nicht Euro und noch nicht umgerechnet (`foreignCurrency`) */
   foreignCurrency?: string | null
   dateIssue?: DateIssue | null
+  /** Von Hand eingetragen (kein Bon, PLAN.md Abschnitt 27): Es gibt keine gedruckte Summe, die fehlen könnte */
+  manual?: boolean
 }
 
 export interface StatusResult {
@@ -555,8 +557,10 @@ export function receiptStatus(r: StatusInput): StatusResult {
   if (r.pending) add('pending', null)
   if (r.duplicate) add('duplicate', r.duplicate === 'sure' ? 'Doppelt – zählt nicht mit' : 'Möglicherweise doppelt – zählt nicht mit')
   if (r.foreignCurrency) add('foreign_currency', `Beträge in ${r.foreignCurrency} – bitte den abgebuchten Euro-Betrag eintragen`)
-  if (r.itemCount === 0) add('no_items', 'Keine Positionen erkannt')
-  else if (r.printedTotalCents === null) add('no_total', 'Keine Summe auf dem Bon gefunden')
+  if (r.itemCount === 0) add('no_items', r.manual ? 'Keine Positionen eingetragen' : 'Keine Positionen erkannt')
+  else if (r.manual) {
+    // Die Summe eines Eintrags von Hand ist die Summe seiner Positionen – nichts zu vergleichen.
+  } else if (r.printedTotalCents === null) add('no_total', 'Keine Summe auf dem Bon gefunden')
   else {
     const diff = Math.abs(r.printedTotalCents - r.itemsTotalCents)
     if (diff !== 0) add('sum_mismatch', `Summe weicht um ${formatCents(diff)} ab`)

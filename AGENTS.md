@@ -259,6 +259,12 @@ Jeder Bildschirm im Band „Design“ der Landing-Page ist ein Paar mit gleichem
   (`previews/`). Die Modellfassung macht nur `normalizePhoto` – wer daran etwas ändert, misst neu (alle Messungen
   gelten für genau diese Bilder). Dateien löscht nur `removePhotoFiles` beim Löschen eines Fotos oder Bons, nie etwas
   beim Start. Listen und kleine Vorschaubilder laden `previewUrl`, alles Große und alle Ausschnitte `imageUrl`.
+- **Einträge von Hand** (PLAN.md Abschnitt 27, `server/manual.ts`): Ein Einkauf ohne Bon ist ein Bon ohne Fotos mit
+  `receipts.origin = manual` – nie aus „keine Fotos“ schließen. Kein Modellaufruf beim Eintragen. Er hat keine
+  gedruckte Summe (`receiptStatus` mit `manual`), sein Datum ist immer vom Nutzer, seine Positionen haben
+  `photo_id = NULL`; eine Position ohne Namen trägt die Kategorie als Text und einen leeren `rule_key` (lernt und erbt
+  nichts). Bei Duplikaten ist er nie das Original, und zwei Einträge von Hand werden nie verglichen. `checks.ts` läuft
+  auch in älteren Migrationsschritten: Spalten, die es erst später gibt, dort nur über `hasOrigin` ansprechen.
 - **Was mitzählt:** (möglicherweise) doppelte Bons und Bons in Fremdwährung ohne Euro-Betrag
   zählen in keiner Summe mit – SQL-Bedingung `COUNTED_SQL` aus `server/store.ts`,
   `ReceiptSummary.counted` in der Oberfläche. Duplikate werden nie automatisch gelöscht.
@@ -600,6 +606,18 @@ Migration nötig). Der Besitzer hat die Adresse am iPhone geöffnet und zum Home
 geprüft:** ein Neustart des Rechners (ob Dienst und Weiterleitung von selbst wiederkommen), ein Upload vom iPhone über
 HTTPS, ein Modellaufruf in dieser Installation, die Anmeldung mit `Secure`-Cookie (`AUTH_USERS` ist leer), ein Update
 mit ausstehender Migration.
+
+Stand 2026-12-10, Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27, Schritt 16): ohne Modellaufrufe. Tests
+für Anlegen, Zählen, Regeln, Duplikate in beiden Reihenfolgen und die Migration (auch von einer sehr alten Datenbank).
+In headless Chromium mit dem Mock auf erfundenen Vorführdaten (`scripts/demo-data.ts`), 390 und 1440 px, hell und
+dunkel, 72 Prüfungen per Skript mit echten Eingaben über das DevTools-Protokoll (Auswahlfeld und Datumsfeld per Skript
+gesetzt): leeres Formular, 4,00 € beim Bäcker (November genau um 4,00 € höher), der Eintrag mit Details und Menü,
+Bon-Liste, zwei Positionen mit einer offenen in der Prüfliste, derselbe Einkauf wie ein fotografierter Bon (zählt
+nicht, Frage in „Prüfen“). Migration 16 auf einer Kopie der echten Datenbank: Sicherung angelegt, alle Zeilen aller
+Tabellen und die Auswertung über alles unverändert, jeder Bon `photo`, Integrität ok. **Nicht geprüft:** iPhone Safari
+(Zifferntastatur mit Komma, Vorschläge am Händlerfeld über `<datalist>`, natives Datumsfeld, Tastatur nach dem Öffnen
+des Sheets), VoiceOver, die Druckausgabe mit Einträgen von Hand, „Nachtragen“ für Positionen von Hand mit dem echten
+Modell.
 
 Nicht geprüft sind echte Handyfotos in voller iPhone-Auflösung, EXIF-Datum und `lastModified`
 aus Safari (nur mit erzeugten Dateien und Tests), ob das iPhone dieselbe Aufnahme zweimal
