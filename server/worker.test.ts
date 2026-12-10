@@ -3552,6 +3552,65 @@ describe('Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27)', () => {
   })
 })
 
+describe('Falscher Alarm am Bon: „Teil fehlt?“ und „Summe weicht ab“', () => {
+  it('„Teil fehlt?“ nicht, wenn ohne Kopf die Zeilen genau die gedruckte Summe ergeben', async () => {
+    storeReading('ohnekopf', reading(['OHNEKOPF BROT', 'OHNEKOPF MILCH', 'OHNEKOPF EIER'], { hasHeader: false, time: '09:31' }))
+    const [whole] = await runPhotos('lesung-ohnekopf.jpg')
+    expect(await getJson<ReceiptDetail>(`/receipts/${receiptOf(whole!)}`)).toMatchObject({ missingPart: null, status: 'ok', reasons: [] })
+    // Weicht die Summe ab, bleibt die Frage: Oben kann etwas fehlen.
+    storeReading('ohnekopfteil', reading(['KOPFLOS KAESE', 'KOPFLOS WURST', 'KOPFLOS SENF'], { hasHeader: false, total: 9.99, time: '09:44' }))
+    const [part] = await runPhotos('lesung-ohnekopfteil.jpg')
+    expect(await getJson<ReceiptDetail>(`/receipts/${receiptOf(part!)}`)).toMatchObject({ missingPart: 'top', reasons: ['sum_mismatch'] })
+  })
+
+  it('„Rabatte sind schon abgezogen“: erhöht die Artikelpreise um ihren Rabatt, danach stimmt die Summe', async () => {
+    // Preis, Nachlass und Summe stehen nebeneinander; gelesen ist die Summe als Preis und der Nachlass dazu als Rabatt.
+    const base = reading(['BABYSAUGER GR 2', 'x', 'RINGELBLUMENCREME', 'y', 'APFELSCHORLE 0,5'], { merchant: 'Drogerie Lilie', time: '10:07' })
+    const line = (k: number, kind: 'item' | 'discount', rawText: string, price: number, belongsTo: number | null) => ({ ...base.lines[k]!, kind, rawText, name: rawText, price, belongsTo })
+    const lines = [
+      line(0, 'item', 'BABYSAUGER GR 2', 2.8, null),
+      line(1, 'discount', 'Coupon Sauger', -0.7, 0),
+      line(2, 'item', 'RINGELBLUMENCREME', 6.76, null),
+      line(3, 'discount', 'Coupon Ringelblumencreme', -1.69, 2),
+      line(4, 'item', 'APFELSCHORLE 0,5', 1.49, null),
+    ]
+    storeReading('nachlass', { ...base, lines, total: 11.05 })
+    const day = today()
+    const before = await getJson<StatsResponse>(`/stats?from=${day}&to=${day}`)
+    const [photoId] = await runPhotos('lesung-nachlass.jpg')
+    const id = receiptOf(photoId!)
+    const read = await getJson<ReceiptDetail>(`/receipts/${id}`)
+    expect(read).toMatchObject({ printedTotalCents: 1105, itemsTotalCents: 866, reasons: ['sum_mismatch'], discountsIncluded: { cents: 239, count: 2 } })
+
+    const fixed = await send<ReceiptDetail>('POST', `/receipts/${id}/discounts-included`, {})
+    expect(fixed).toMatchObject({ printedTotalCents: 1105, itemsTotalCents: 1105, status: 'ok', reasons: [], discountsIncluded: null })
+    expect(fixed.items.map((i) => [i.rawText, i.priceCents])).toEqual([
+      ['BABYSAUGER GR 2', 350],
+      ['Coupon Sauger', -70],
+      ['RINGELBLUMENCREME', 845],
+      ['Coupon Ringelblumencreme', -169],
+      ['APFELSCHORLE 0,5', 149],
+    ])
+    const after = await getJson<StatsResponse>(`/stats?from=${day}&to=${day}`)
+    expect(after.totalCents - before.totalCents).toBe(1105)
+    expect(after.savedCents - before.savedCents).toBe(239)
+    // Ein zweites Mal geht nicht – die Rechnung geht nicht mehr auf.
+    await send('POST', `/receipts/${id}/discounts-included`, {}, 400)
+    expect((await getJson<ReceiptDetail>(`/receipts/${id}`)).itemsTotalCents).toBe(1105)
+    expect((await api.request('/receipts/999999/discounts-included', { method: 'POST' })).status).toBe(404)
+  })
+
+  it('„Die Zeilen stimmen so“ ist die Summe der Zeilen als Summe laut Bon', async () => {
+    storeReading('zeilenstimmen', reading(['ZEILEN A', 'ZEILEN B'], { total: 4.44, merchant: 'Kiosk am Eck', time: '10:21' }))
+    const [photoId] = await runPhotos('lesung-zeilenstimmen.jpg')
+    const id = receiptOf(photoId!)
+    const read = await getJson<ReceiptDetail>(`/receipts/${id}`)
+    expect(read).toMatchObject({ itemsTotalCents: 333, reasons: ['sum_mismatch'], discountsIncluded: null })
+    await send('POST', `/receipts/${id}/discounts-included`, {}, 400)
+    expect(await send<ReceiptDetail>('PATCH', `/receipts/${id}`, { printedTotalCents: read.itemsTotalCents })).toMatchObject({ printedTotalCents: 333, status: 'ok', reasons: [] })
+  })
+})
+
 // ---- Nachgespielt: ein echter Upload mit langen Bons (anonymisiert) ---------------------------------
 //
 // server/fixtures/teile-upload.json: 20 Lesungen eines echten Uploads (18 Bons, zwei lange Bons eines Discounters auf je

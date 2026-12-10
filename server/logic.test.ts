@@ -40,6 +40,9 @@ import {
   type Line,
   type Seam,
   type ReadingCheck,
+  discountsAlreadyDeducted,
+  missingPartOf,
+  type SumLine,
 } from './logic.ts'
 
 const line = (rawText: string, priceCents: number, readStatus: Line['readStatus'] = 'ok'): Line => ({
@@ -527,6 +530,47 @@ describe('decideHealth', () => {
     expect(decideHealth({ health: 'preferred', healthConfidence: null }, opts)).toEqual({ health: null, suggested: 'preferred', confidence: null })
     expect(decideHealth({ health: null, healthConfidence: 0.9 }, opts)).toBeNull()
     expect(decideHealth(null, opts)).toBeNull()
+  })
+})
+
+describe('missingPartOf', () => {
+  const part = (firstHasHeader: boolean, printedTotalCents: number | null, itemsTotalCents = 1000, lineCount = 5) =>
+    missingPartOf({ firstHasHeader, printedTotalCents, itemsTotalCents, lineCount })
+  it('fragt nicht, wenn Kopf und Summe da sind', () => {
+    expect(part(true, 1000)).toBeNull()
+    expect(part(true, 1200)).toBeNull()
+  })
+  it('ohne Summe fehlt vielleicht das Ende, ohne Kopf und Summe beides', () => {
+    expect(part(true, null)).toBe('bottom')
+    expect(part(false, null)).toBe('both')
+  })
+  it('ohne Kopf fehlt vielleicht der Anfang – außer die Zeilen ergeben genau die gedruckte Summe', () => {
+    expect(part(false, 1200)).toBe('top')
+    expect(part(false, 1000)).toBeNull()
+    // ohne Zeilen ist „0 = 0“ kein Beleg
+    expect(part(false, 0, 0, 0)).toBe('top')
+  })
+})
+
+describe('discountsAlreadyDeducted', () => {
+  const item = (priceCents: number): SumLine => ({ kind: 'item', priceCents, parentId: null, linkScope: null })
+  const discount = (priceCents: number, parentId: number | null = 1, linkScope: SumLine['linkScope'] = 'item'): SumLine => ({ kind: 'discount', priceCents, parentId, linkScope })
+  const deposit = (priceCents: number): SumLine => ({ kind: 'deposit', priceCents, parentId: 1, linkScope: 'item' })
+  // Artikel schon nach dem Nachlass gelesen (2,80 und 6,76), dazu die Nachlässe als Rabattzeilen; gedruckt 11,30
+  const lines = [item(280), discount(-70), item(676), discount(-169, 3), item(149), deposit(25)]
+
+  it('erkennt, dass die Summe genau um die Rabatte abweicht', () => {
+    expect(discountsAlreadyDeducted(lines, 1130)).toEqual({ cents: 239, count: 2 })
+  })
+  it('nicht, wenn die Summe stimmt, anders abweicht, fehlt oder es keinen Rabatt gibt', () => {
+    expect(discountsAlreadyDeducted(lines, 891)).toBeNull()
+    expect(discountsAlreadyDeducted(lines, 1131)).toBeNull()
+    expect(discountsAlreadyDeducted(lines, null)).toBeNull()
+    expect(discountsAlreadyDeducted([item(280), item(149)], 500)).toBeNull()
+  })
+  it('nicht, wenn ein Rabatt zu keinem Artikel gehört (ganzer Einkauf oder offen)', () => {
+    expect(discountsAlreadyDeducted([item(280), discount(-70, null, 'receipt'), item(149)], 429)).toBeNull()
+    expect(discountsAlreadyDeducted([item(280), discount(-70, null, 'open'), item(149)], 429)).toBeNull()
   })
 })
 

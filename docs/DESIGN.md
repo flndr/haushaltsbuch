@@ -635,6 +635,10 @@ Stand 2026-11-29 (Phase 2). Seiten `pages/Receipts.tsx`, `pages/Receipt.tsx`, `p
   nicht“ und Umrechnung stehen als Satz im Helden. Darunter **eine** Signal-Aktion für alles, was der Bon braucht
   (Duplikat, Fremdwährung, Datum, Teil fehlt, Summe, unsichere Zeilen, offene Positionen; eine Aufgabe = ihr Titel,
   mehrere = „Zu klären“ mit Zahl); sie öffnet das Sheet „Zu klären“ mit den Hinweisen aus `receipt-checks.tsx`.
+- **Sheet „Summe“** (`SumBody`): Vergleich als Liste, ein Satz dazu, bei einer Abweichung die Antworten als Knöpfe
+  (`.bn-sum-fix`, `.bn-sum-actions`): zuerst, nur wenn die Abweichung genau die Rabatte sind, der Vorschlag mit
+  Begründung und Hauptknopf „Rabatte sind schon abgezogen“ und dem Satz, was dann passiert; darunter „Die Zeilen
+  stimmen so (Betrag)“ und „Summe laut Bon ändern“. „Teil fehlt?“ erscheint nicht, wenn die Summe stimmt.
 - **Positionen:** die vier größten Kategorien als kleine Kacheln, Filter-Chips (Unsicher, Offen, Ausgeschlossen) nur,
   wenn es solche Zeilen gibt, dann Zeilen mit Farbpunkt; Rabatt und Pfand stehen in der Unterzeile ihres Artikels,
   nur Rabatte ohne Artikel, Coupons und Leergut sind eigene Zeilen (ohne Punkt). Menge als „2 × 0,65 €“ bzw.

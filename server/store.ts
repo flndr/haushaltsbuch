@@ -1,5 +1,7 @@
 // Datenbankzugriffe für Bons, Fotos und Positionen.
 import type {
+  LineKind,
+  LinkScope,
   DuplicateInfo,
   DuplicateMatch,
   Item,
@@ -41,9 +43,11 @@ import {
   compareReadings,
   convertToEuro,
   deriveReadStatus,
+  discountsAlreadyDeducted,
   eurosToCents,
   findSeam,
   foreignCurrency,
+  missingPartOf,
   normalizeCurrency,
   receiptStatus,
   ruleKey,
@@ -314,13 +318,6 @@ type SummaryRow = Omit<
   firstHasHeader: number
 }
 
-/** „Teil fehlt?“: Kopf auf dem ersten Foto, Summe auf dem Bon. */
-function missingPartOf(firstHasHeader: boolean, printedTotalCents: number | null): ReceiptSummary['missingPart'] {
-  const top = !firstHasHeader
-  const bottom = printedTotalCents === null
-  return top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : null
-}
-
 const NOTHING_EXCLUDED: ReceiptExclusion = { fullyExcluded: false, excludedCents: 0, excludedItemCount: 0, lines: [] }
 
 function toSummary(row: SummaryRow, exclusion: ReceiptExclusion): ReceiptSummary & { time: string | null } {
@@ -349,7 +346,10 @@ function toSummary(row: SummaryRow, exclusion: ReceiptExclusion): ReceiptSummary
     fullyExcluded: exclusion.fullyExcluded,
     excludedCents: exclusion.excludedCents,
     excludedItemCount: exclusion.excludedItemCount,
-    missingPart: row.photoCount === 0 ? null : missingPartOf(firstHasHeader !== 0, row.printedTotalCents),
+    missingPart:
+      row.photoCount === 0
+        ? null
+        : missingPartOf({ firstHasHeader: firstHasHeader !== 0, printedTotalCents: row.printedTotalCents, itemsTotalCents: row.itemsTotalCents, lineCount }),
   }
 }
 
@@ -439,12 +439,42 @@ export function getReceipt(id: number): ReceiptDetail | undefined {
     ...toSummary(row, exclusion),
     ...meta,
     ...receiptChecks(id),
+    discountsIncluded: inEuro(row) ? discountsAlreadyDeducted(items, row.printedTotalCents) : null,
     photos: photos.map(toPhoto),
     items,
     excludedLines: exclusion.lines,
     composition: compositionOf(id, photos),
   }
 }
+
+/** Beträge in Euro und nie umgerechnet – nur dann lassen sich Preise einfach um ihren Rabatt erhöhen. */
+const inEuro = (row: { currency: string | null; euroCents: number | null }) => (row.currency === null || row.currency === 'EUR') && row.euroCents === null
+
+/**
+ * „Rabatte sind schon abgezogen“ (`discountsAlreadyDeducted`): erhöht den Preis jedes Artikels um seinen Rabatt.
+ * Der gelesene Preis war schon der nach dem Nachlass; danach steht der Artikel mit dem Preis davor da, der Rabatt
+ * bleibt als Zeile (die Ersparnis stimmt), und die Zeilen ergeben die gedruckte Summe. Wirft, wenn die Rechnung
+ * nicht (mehr) aufgeht. Gibt die Zahl der Rabatte zurück.
+ */
+export function applyDiscountsIncluded(receiptId: number): number {
+  const receipt = db.prepare('SELECT printed_total_cents AS printedTotalCents, currency, euro_cents AS euroCents FROM receipts WHERE id = ?').get(receiptId) as {
+    printedTotalCents: number | null
+    currency: string | null
+    euroCents: number | null
+  } | null
+  const lines = db
+    .prepare('SELECT id, kind, price_cents AS priceCents, parent_id AS parentId, link_scope AS linkScope FROM items WHERE receipt_id = ? AND overlap = 0')
+    .all(receiptId) as Array<{ id: number; kind: LineKind; priceCents: number; parentId: number | null; linkScope: LinkScope | null }>
+  const found = receipt && inEuro(receipt) ? discountsAlreadyDeducted(lines, receipt.printedTotalCents) : null
+  if (!found) throw new SumFixError('Die Summe weicht nicht genau um die Rabatte ab – bitte die Zeilen einzeln prüfen')
+  const raise = db.prepare('UPDATE items SET price_cents = price_cents + ? WHERE id = ? AND receipt_id = ?')
+  for (const l of lines) if (l.kind === 'discount' && l.priceCents < 0) raise.run(-l.priceCents, l.parentId!, receiptId)
+  relinkReceipt(receiptId)
+  refreshDuplicatesAround(db, receiptId)
+  return found.count
+}
+
+export class SumFixError extends Error {}
 
 const parseJson = <T>(value: string): T => JSON.parse(value) as T
 

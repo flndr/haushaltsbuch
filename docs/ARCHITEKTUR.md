@@ -634,6 +634,17 @@ Die Summe gilt als richtig gelesen, wenn die sichtbaren Zeilen (Artikel, Rabatte
 auf den Cent die gedruckte Summe ergeben – auch wenn einzelne Zeilen als unsicher markiert sind,
 denn ein falsch gelesener Preis würde die Summe brechen. Gerechnet wird in der Belegwährung.
 
+**Antworten auf „Summe weicht ab“** (PLAN.md Abschnitt 29, Sheet „Summe“ am Bon): „Die Zeilen stimmen so“ setzt die
+Summe der Zeilen als Summe laut Bon (`PATCH` mit `printedTotalCents`). „Rabatte sind schon abgezogen“ gibt es nur,
+wenn die Summe genau um die Rabatte abweicht und jeder Rabatt zu einem Artikel gehört (`discountsAlreadyDeducted` in
+`logic.ts`, als `ReceiptDetail.discountsIncluded`): `POST /receipts/:id/discounts-included` erhöht den Preis jedes
+Artikels um seinen Rabatt (`applyDiscountsIncluded` in `store.ts`), nur bei Bons in Euro. Von selbst korrigiert die
+App nie.
+
+**„Teil fehlt?“** (`missingPartOf` in `logic.ts`): kein Kopf auf dem ersten Foto (`top`), keine gedruckte Summe
+(`bottom`) oder beides (`both`). Ergeben die Zeilen genau die gedruckte Summe, wird oben nicht gefragt – jede
+fehlende Zeile würde die Summe brechen. Am Zusammensetzen ändert das nichts (`openReceiptIds` in `parts.ts`).
+
 Ein Eintrag von Hand (`origin = manual`) hat keine gedruckte Summe: `no_total` und `sum_mismatch` gibt es für
 ihn nicht, ohne Position bleibt `no_items`.
 

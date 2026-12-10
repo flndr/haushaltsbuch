@@ -2133,3 +2133,24 @@ button.photo-frame {
   place-items: center;
   color: var(--ink-2);
 }
+
+/* Antworten auf „Summe weicht ab“ (SumBody): erst der Vorschlag „Rabatte sind schon abgezogen“, dann die übrigen */
+.bn-sum-fix {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 4px;
+}
+.bn-sum-fix .sh-p {
+  margin: 0;
+}
+.bn-sum-fix-note {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.bn-sum-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

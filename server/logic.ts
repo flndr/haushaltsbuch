@@ -7,6 +7,7 @@ import type {
   DuplicateMatch,
   Health,
   LineKind,
+  LinkScope,
   NameSource,
   PriceStatus,
   ReadStatus,
@@ -575,6 +576,46 @@ export function receiptStatus(r: StatusInput): StatusResult {
   }
   const status: ReceiptStatus = reasons.some((x) => x !== 'pending') ? 'check' : 'ok'
   return { status, statusReason: sentences[0] ?? null, reasons }
+}
+
+/**
+ * „Teil fehlt?“ (PLAN.md Abschnitt 19): top = das erste Foto zeigt keinen Kopf, bottom = keine gedruckte Summe,
+ * both = beides. Ergeben die Zeilen genau die gedruckte Summe, fehlt oben nichts – jede fehlende Zeile würde die
+ * Summe brechen (dasselbe Argument wie bei „Summe stimmt“); dass das Modell keinen Kopf gesehen hat, ist dann kein
+ * Grund zu fragen. Ohne Summe lässt sich das nicht prüfen, dort bleibt die Frage.
+ */
+export function missingPartOf(r: { firstHasHeader: boolean; printedTotalCents: number | null; itemsTotalCents: number; lineCount: number }): 'top' | 'bottom' | 'both' | null {
+  const bottom = r.printedTotalCents === null
+  const complete = !bottom && r.lineCount > 0 && r.printedTotalCents === r.itemsTotalCents
+  const top = !r.firstHasHeader && !complete
+  return top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : null
+}
+
+/** Zeile eines Bons für `discountsAlreadyDeducted` */
+export interface SumLine {
+  kind: LineKind
+  priceCents: number
+  /** Artikel, zu dem ein Rabatt gehört (`items.parent_id`); null = keiner */
+  parentId: number | null
+  linkScope: LinkScope | null
+}
+
+/**
+ * Weicht die Summe genau um die Rabatte ab? Manche Bons drucken je Artikel Preis, Nachlass und Summe nebeneinander;
+ * liest das Modell die Summe als Preis und den Nachlass dazu als Rabattzeile, ist der Rabatt zweimal abgezogen. Erkannt
+ * wird das nur rechnerisch: Mit den Rabatten weicht die Summe ab, ohne sie stimmt sie auf den Cent, und jeder Rabatt
+ * gehört zu einem Artikel (sonst ließe er sich keinem Preis zurechnen). Liefert Betrag (positiv) und Anzahl der
+ * Rabatte, sonst null. Korrigiert wird nie von selbst – der Nutzer bestätigt es am Bon.
+ */
+export function discountsAlreadyDeducted(lines: SumLine[], printedTotalCents: number | null): { cents: number; count: number } | null {
+  if (printedTotalCents === null) return null
+  const discounts = lines.filter((l) => l.kind === 'discount' && l.priceCents < 0)
+  if (discounts.length === 0) return null
+  const total = lines.reduce((n, l) => n + l.priceCents, 0)
+  const cents = -discounts.reduce((n, l) => n + l.priceCents, 0)
+  if (total === printedTotalCents || total + cents !== printedTotalCents) return null
+  if (!discounts.every((d) => d.linkScope === 'item' && d.parentId !== null)) return null
+  return { cents, count: discounts.length }
 }
 
 // ---- Datum (PLAN.md Abschnitt 4) ----------------------------------------------------------

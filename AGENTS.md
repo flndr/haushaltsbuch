@@ -647,6 +647,14 @@ Vorführdaten (390 und 1440 px, hell und dunkel: Kacheln, Auswahl, Eintrag, Posi
 mit `scripts/eval-classify.ts` (nimmt jetzt `CATEGORIES_V4`) steht aus. Bis dahin ist offen, ob Supermarkt-Artikel
 wie Tiefkühlpizza oder Fertiggerichte weiter richtig landen und ob 95 % automatisch bleiben.
 
+Stand 2026-12-10, falscher Alarm am Bon (PLAN.md Abschnitt 29): ohne Modellaufrufe. „Teil fehlt?“ wird oben nicht mehr
+gefragt, wenn die Zeilen genau die gedruckte Summe ergeben (`missingPartOf`); weicht die Summe genau um die Rabatte ab,
+bietet der Bon „Rabatte sind schon abgezogen“ an (`discountsAlreadyDeducted`, `POST /receipts/:id/discounts-included`),
+sonst „Die Zeilen stimmen so“. Tests, dazu auf einer Kopie der echten Datenbank mit dem Mock in headless Chromium bei
+390 px dunkel: die drei Bons mit „Teil fehlt?“ sind ohne Frage, der gemeldete Bon stimmt nach einem Tipp und die
+Auswertung ist genau um die Rabatte höher. **Nicht geprüft:** iPhone Safari, Desktop und heller Modus der neuen Knöpfe,
+Fremdwährung (Vorschlag abgeschaltet), ob das Muster beim Lesen oder im Prompt abgefangen werden sollte (Messung offen).
+
 Nicht geprüft sind echte Handyfotos in voller iPhone-Auflösung, EXIF-Datum und `lastModified`
 aus Safari (nur mit erzeugten Dateien und Tests), ob das iPhone dieselbe Aufnahme zweimal
 bytegleich hochlädt, neue lange Bons über mehrere echte

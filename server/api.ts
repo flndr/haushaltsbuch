@@ -74,6 +74,8 @@ import {
   setReceiptDate,
   setReceiptExcluded,
   splitReceipt,
+  applyDiscountsIncluded,
+  SumFixError,
   toPhoto,
   validDate,
   type PhotoRow,
@@ -485,6 +487,22 @@ api.patch('/receipts/:id', async (c) => {
     })()
   } catch (err) {
     if (err instanceof ConversionError) fail(400, err.message)
+    throw err
+  }
+  return c.json(receiptOr404(id))
+})
+
+/**
+ * „Rabatte sind schon abgezogen“: Die Summe weicht genau um die Rabatte ab (`ReceiptDetail.discountsIncluded`), weil
+ * der gelesene Preis schon der nach dem Nachlass war. Erhöht den Preis jedes Artikels um seinen Rabatt.
+ */
+api.post('/receipts/:id/discounts-included', (c) => {
+  const id = idParam(c.req.param('id'))
+  receiptOr404(id)
+  try {
+    db.transaction(() => applyDiscountsIncluded(id))()
+  } catch (err) {
+    if (err instanceof SumFixError) fail(400, err.message)
     throw err
   }
   return c.json(receiptOr404(id))

@@ -2300,3 +2300,48 @@ Zuordnungen (bisher 95 %) hält. Die Referenz enthält keinen Restaurant- und ke
 Bons richtig einordnet, zeigt erst ein echter. Die Händlerart kennt kein Restaurant (`MerchantType`), das Modell sieht
 dort „sonstiges Geschäft“. Nicht geprüft außerdem: iPhone Safari, die Druckausgabe und die Prognosen mit Positionen in
 den neuen Kategorien.
+
+## 29. Falscher Alarm am Bon: „Teil fehlt?“ und „Summe weicht ab“
+
+Meldung des Besitzers (2026-12-10) mit zwei Bons aus dem Betrieb: beide brauchten ihn laut App, und es gab keine
+Antwort „stimmt so“.
+
+### „Teil fehlt?“ bei stimmender Summe
+
+Das Modell meldete auf dem Foto keinen Kopf (`hasHeader = false`), obwohl Händler und Datum gelesen waren und die
+Zeilen genau die gedruckte Summe ergaben. Im Betrieb waren alle drei Bons mit „Teil fehlt?“ von dieser Art. Die Regel
+steht jetzt in `missingPartOf` (`logic.ts`): Stimmt die Summe, fehlt oben nichts – jede fehlende Zeile würde sie
+brechen, dasselbe Argument wie bei „Summe stimmt“. Ohne gedruckte Summe (`bottom`, `both`) lässt sich das nicht
+prüfen; dort bleibt die Frage, und die Antwort ist wie bisher „Summe laut Bon eintragen“. Das Zusammensetzen
+(`parts.ts`) sucht weiter nach passenden Teilen, auch für solche Bons.
+
+### „Summe weicht ab“: Rabatte doppelt abgezogen
+
+Der zweite Bon war kein falscher Alarm, sondern ein Lesefehler, der sich rechnerisch erkennen lässt: Eine
+Drogeriekette druckt je Artikel Preis, Nachlass und Summe nebeneinander. Gelesen wurde die Summe als Preis des
+Artikels und der Nachlass zusätzlich als Rabattzeile – der Rabatt war zweimal abgezogen, die Auswertung zählte den
+Bon um genau die Rabatte zu niedrig (das Nachlesen mit dem zweiten Modell las es genauso). Erkennung
+(`discountsAlreadyDeducted`): Mit den Rabatten weicht die Summe ab, ohne sie stimmt sie auf den Cent, und jeder Rabatt
+gehört zu einem Artikel.
+
+- **Antwort „Rabatte sind schon abgezogen“** (`POST /receipts/:id/discounts-included`): Jeder Artikel bekommt den
+  Preis vor seinem Rabatt, die Rabattzeilen bleiben. Danach ergeben die Zeilen die gedruckte Summe, und die Ersparnis
+  stimmt. Nur für Bons in Euro; gehört ein Rabatt zu keinem Artikel (ganzer Einkauf, offen), gibt es den Vorschlag
+  nicht.
+- **Antwort „Die Zeilen stimmen so“** für jede andere Abweichung: Die Summe der Zeilen gilt als Summe laut Bon (ein
+  Tipp statt Eintippen über „Summe laut Bon ändern“).
+- **Nicht automatisch:** Die App korrigiert gelesene Preise nie von selbst. Ob sich das Muster schon beim Lesen
+  erkennen ließe (vor dem Nachlesen, das hier Geld kostete und nichts fand) oder besser im Prompt beschrieben wird,
+  ist eine Frage für eine Messung mit echten Fotos dieses Formats.
+
+### Geprüft und nicht geprüft
+
+Ohne Modellaufrufe. Tests für beide Regeln (`logic.test.ts`) und den Ablauf mit gespeicherten, erfundenen Lesungen
+(`worker.test.ts`, „Falscher Alarm am Bon“). Auf einer Kopie der echten Datenbank mit dem Mock, in headless Chromium
+bei 390 px dunkel: kein Bon mehr mit „Teil fehlt?“ bei stimmender Summe (vorher 3); am gemeldeten Bon der Vorschlag,
+ein Tipp, danach „Summe stimmt“ und die Auswertung über alles genau um die Rabatte höher bei gleicher Ersparnis; am
+zweiten Bon mit abweichender Summe kein Vorschlag zu Rabatten und „Die Zeilen stimmen so“.
+
+**Nicht geprüft:** iPhone Safari, Desktop und heller Modus für die neuen Knöpfe (nur 390 px dunkel angesehen), Bons in
+Fremdwährung (der Vorschlag ist dort abgeschaltet, nur per Test), ein Bon, bei dem die Abweichung zufällig genau den
+Rabatten entspricht, obwohl etwas anderes falsch gelesen ist.

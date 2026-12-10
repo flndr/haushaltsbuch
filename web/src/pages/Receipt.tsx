@@ -305,8 +305,21 @@ function ExcludedPart({ r }: { r: ReceiptDetail }) {
   )
 }
 
-/** Inhalt des Sheets „Summe“: Vergleich, woraus sie besteht, doppelte und ausgeschlossene Zeilen. */
-function SumBody({ r, onEdit }: { r: ReceiptDetail; onEdit: () => void }) {
+/** Was sich an einer abweichenden Summe mit einem Tipp klären lässt (`SumBody`). */
+interface SumFix {
+  busy: boolean
+  /** „Die Zeilen stimmen so“: ihre Summe gilt als Summe laut Bon */
+  onLinesRight: () => void
+  /** „Rabatte sind schon abgezogen“ (`ReceiptDetail.discountsIncluded`) */
+  onDiscountsIncluded: () => void
+}
+
+/**
+ * Inhalt des Sheets „Summe“: Vergleich, woraus sie besteht, doppelte und ausgeschlossene Zeilen. Weicht die Summe
+ * ab, stehen darunter die Antworten: „Rabatte sind schon abgezogen“ (nur wenn die Abweichung genau die Rabatte
+ * sind), „Die Zeilen stimmen so“ und „Summe laut Bon ändern“.
+ */
+function SumBody({ r, onEdit, fix }: { r: ReceiptDetail; onEdit: () => void; fix: SumFix }) {
   const money = useMoney()
   const s = sumState(r)
   const summary = lineSummary(r, money)
@@ -355,10 +368,34 @@ function SumBody({ r, onEdit }: { r: ReceiptDetail; onEdit: () => void }) {
         {duplicateNote(r)}
       </p>
       <ExcludedPart r={r} />
+      {s.kind === 'diff' && r.discountsIncluded && (
+        <div className="bn-sum-fix">
+          <p className="sh-p">
+            Ohne {r.discountsIncluded.count === 1 ? 'den Rabatt' : `die ${r.discountsIncluded.count} Rabatte`} (<b>{money.amount(r.discountsIncluded.cents)}</b>) ergeben die
+            Zeilen genau die Summe laut Bon. Wahrscheinlich {r.discountsIncluded.count === 1 ? 'ist er' : 'sind sie'} in den gelesenen Preisen schon abgezogen und{' '}
+            {r.discountsIncluded.count === 1 ? 'zählt' : 'zählen'} doppelt.
+          </p>
+          <button type="button" className="btn btn-primary" disabled={fix.busy} onClick={fix.onDiscountsIncluded}>
+            <Icon name="check" size={18} strokeWidth={2.6} />
+            Rabatte sind schon abgezogen
+          </button>
+          <p className="sh-p bn-sum-fix-note">
+            Die Artikel bekommen den Preis vor dem Rabatt, {r.discountsIncluded.count === 1 ? 'der Rabatt bleibt' : 'die Rabatte bleiben'} stehen – dann zählt der Bon mit{' '}
+            {money.amount(r.printedTotalCents!)}.
+          </p>
+        </div>
+      )}
       {s.kind !== 'ok' && (
-        <button type="button" className="btn" onClick={onEdit}>
-          Summe laut Bon {r.printedTotalCents == null ? 'eintragen' : 'ändern'}
-        </button>
+        <div className="bn-sum-actions">
+          {s.kind === 'diff' && (
+            <button type="button" className="btn" disabled={fix.busy} onClick={fix.onLinesRight}>
+              Die Zeilen stimmen so ({money.amount(r.itemsTotalCents)})
+            </button>
+          )}
+          <button type="button" className="btn" onClick={onEdit}>
+            Summe laut Bon {r.printedTotalCents == null ? 'eintragen' : 'ändern'}
+          </button>
+        </div>
       )}
     </div>
   )
@@ -1387,6 +1424,13 @@ export default function ReceiptPage() {
   }
 
   const patchReceipt = (patch: ReceiptPatch) => act(() => api.patchReceipt(r.id, patch))
+  // Antworten auf „Summe weicht ab“: die Zeilen gelten (ihre Summe wird die Summe laut Bon) oder die Rabatte waren
+  // in den Preisen schon abgezogen
+  const sumFix: SumFix = {
+    busy,
+    onLinesRight: () => void patchReceipt({ printedTotalCents: r.itemsTotalCents }),
+    onDiscountsIncluded: () => void act(() => api.discountsIncluded(r.id)),
+  }
   const sheetError = error ? <ErrorBox>{error}</ErrorBox> : null
   const close = () => setSheet(null)
   const listRef = 'bn-positionen'
@@ -1697,7 +1741,7 @@ export default function ReceiptPage() {
                         return st.kind === 'diff' ? `Summe weicht um ${money.amount(Math.abs(st.diff))} ab` : t.title
                       })()}
                     </h3>
-                    <SumBody r={r} onEdit={() => setSheet({ kind: 'meta', focusTotal: true })} />
+                    <SumBody r={r} onEdit={() => setSheet({ kind: 'meta', focusTotal: true })} fix={sumFix} />
                     {problems.length > 0 && (
                       <button type="button" className="link-button" onClick={() => showFilter('problem')}>
                         Unsichere Zeilen zeigen
@@ -1731,7 +1775,7 @@ export default function ReceiptPage() {
         </Sheet>
 
         <Sheet open={sheet?.kind === 'sum'} onClose={close} title={manual ? 'Von Hand eingetragen' : sumState(r).kind === 'ok' ? 'Summe stimmt' : 'Summe'}>
-          <SumBody r={r} onEdit={() => setSheet({ kind: 'meta', focusTotal: true })} />
+          <SumBody r={r} onEdit={() => setSheet({ kind: 'meta', focusTotal: true })} fix={sumFix} />
         </Sheet>
 
         <Sheet open={sheet?.kind === 'more'} onClose={close} title={title}>

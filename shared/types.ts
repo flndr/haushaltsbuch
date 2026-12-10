@@ -374,6 +374,13 @@ export interface Item {
 
 export interface ReceiptDetail extends ReceiptSummary, ReceiptChecks {
   time: string | null
+  /**
+   * Die Summe weicht genau um die Rabatte ab (ohne sie ergäben die Zeilen die gedruckte Summe, und jeder Rabatt gehört
+   * zu einem Artikel): Wahrscheinlich sind die Rabatte in den gelesenen Preisen schon abgezogen und zählen doppelt.
+   * `cents` = Summe der Rabatte (positiv), `count` = ihre Zahl. null = trifft nicht zu. Beheben mit
+   * `POST /receipts/:id/discounts-included`.
+   */
+  discountsIncluded: { cents: number; count: number } | null
   /** Angaben aus dem Lese-Schema v3; null bei älteren Bons oder wenn nicht gelesen. */
   merchantType: MerchantType | null
   /** Datum wie gedruckt, fehlende Ziffern als "?" */
@@ -1711,6 +1718,8 @@ GET    /receipts/:id                   -> ReceiptDetail  (mit excludedLines und 
 PATCH  /receipts/:id   ReceiptPatch    -> ReceiptDetail  (excluded = Schalter „Ganzen Bon ausschließen“; date nur von
                                        2000 bis übermorgen, sonst 400 mit Satz, `receiptDateProblem`)
 DELETE /receipts/:id                   -> { ok: true }
+POST   /receipts/:id/discounts-included  „Rabatte sind schon abgezogen“: erhöht den Preis jedes Artikels um seinen
+                                       Rabatt, wenn `discountsIncluded` gilt (sonst 400) -> ReceiptDetail
 POST   /receipts/:id/split  { photoId }  Foto und alle folgenden werden ein eigener Bon; die Nahtstelle wird als
                                        abgelehnt gemerkt und nie wieder verbunden -> { receiptId }
 GET    /receipts/:id/merge-preview?with=ID[&upper=ID]  -> MergePreview  (erkannte oder mit upper vorgegebene

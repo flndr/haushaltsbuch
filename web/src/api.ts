@@ -168,6 +168,8 @@ export const api = {
   merchants: () => request<string[]>('GET', '/merchants'),
   patchReceipt: (id: number, patch: ReceiptPatch) => request<ReceiptDetail>('PATCH', `/receipts/${id}`, patch),
   deleteReceipt: (id: number) => request<Ok>('DELETE', `/receipts/${id}`),
+  /** „Rabatte sind schon abgezogen“: Artikelpreise um ihren Rabatt erhöhen (nur wenn `discountsIncluded` gilt) */
+  discountsIncluded: (id: number) => request<ReceiptDetail>('POST', `/receipts/${id}/discounts-included`),
   splitReceipt: (id: number, photoId: number) =>
     request<{ receiptId: number }>('POST', `/receipts/${id}/split`, { photoId }),
   addItem: (receiptId: number, item: ItemCreate) => request<Item>('POST', `/receipts/${receiptId}/items`, item),
