@@ -356,6 +356,7 @@ nie treffen):
 | --- | --- |
 | Code | `~/.local/lib/haushaltsbuch` (Klon von `origin/develop` mit eigenem `node_modules/` und `dist/`, ohne `.env`) |
 | Daten (`DATA_DIR`) | `~/.local/share/haushaltsbuch` |
+| Sicherungen vor Updates | `~/.local/share/haushaltsbuch-sicherungen/<Zeitpunkt>/` (Datenbank und Bilder, siehe unten) |
 | Einstellungen und API-Key | `~/.config/haushaltsbuch/env` (nur für den Besitzer lesbar, `EnvironmentFile` des Dienstes) |
 | Dienst | `~/.config/systemd/user/haushaltsbuch.service` (startet mit dem Rechner, lauscht nur auf `127.0.0.1:3210`) |
 | Adresse | `tailscale serve` als Dienst `svc:haushaltsbuch` (HTTPS, nur im Tailnet) |
@@ -364,6 +365,17 @@ Aktualisieren, nur wenn der Besitzer darum bittet. Der Klon holt von GitHub, nic
 soll, muss also eingecheckt und nach `develop` gepusht sein:
 
 ```bash
+# 1. Wird gerade gelesen? Muss "busy":false zeigen, sonst warten.
+curl -s http://127.0.0.1:3210/api/queue | grep -o '"busy":[a-z]*'
+
+# 2. Sicherung des Datenordners, vor jedem Update: Datenbank und die drei Bilder-Ordner
+ziel=~/.local/share/haushaltsbuch-sicherungen/$(date +%Y-%m-%dT%H-%M-%S)
+mkdir -p "$ziel"
+sqlite3 -readonly ~/.local/share/haushaltsbuch/haushaltsbuch.sqlite "VACUUM INTO '$ziel/haushaltsbuch.sqlite'"
+cp -a --reflink=auto ~/.local/share/haushaltsbuch/{uploads,originals,previews} "$ziel/"
+sqlite3 -readonly "$ziel/haushaltsbuch.sqlite" 'PRAGMA integrity_check'    # muss „ok“ liefern, sonst nicht weitermachen
+
+# 3. Update
 cd ~/.local/lib/haushaltsbuch
 git pull --ff-only
 bun install --frozen-lockfile
@@ -372,6 +384,15 @@ systemctl --user restart haushaltsbuch
 journalctl --user -u haushaltsbuch -n 20 --no-pager -o cat    # muss mit „Haushaltsbuch läuft auf …“ enden
 ```
 
+- **Vor jedem Update den Datenordner sichern** (Schritt 2), auch wenn keine Migration ansteht: Die Sicherung des
+  Servers vor einer Migration enthält nur die Datenbank, nie die Bilder, und ohne Migration gibt es gar keine.
+  `VACUUM INTO` liefert bei laufendem Server eine in sich stimmige Kopie der Datenbank (die Datei nie mit `cp`
+  kopieren – daneben liegt das WAL); die Bilder ändern sich nach dem Hochladen nicht mehr. Die Sicherungen liegen in
+  `~/.local/share/haushaltsbuch-sicherungen/<Zeitpunkt>/`, außerhalb des Datenordners, auf derselben Platte (auf btrfs
+  als Reflink, also fast ohne Platz) – sie helfen nach einem missglückten Update, nicht bei einer kaputten Platte.
+  Gelöscht wird dort nie automatisch und nur vom Besitzer. Zurückspielen nur, wenn der Besitzer darum bittet: Dienst
+  anhalten, Datenbank (ohne `-wal` und `-shm` daneben) und die drei Ordner aus der Sicherung zurücklegen, Dienst
+  starten – mit dem Code, der zur Sicherung passt.
 - **Immer bauen und neu starten, direkt nacheinander:** Der Server liest `dist/index.html` nur beim Start; zwischen Build
   und Neustart zeigt die laufende App auf Dateien, die es nicht mehr gibt.
 - **Migrationen** laufen beim Neustart auf den echten Daten, nach einer Sicherung in
