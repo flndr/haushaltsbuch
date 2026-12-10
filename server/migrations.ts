@@ -129,6 +129,38 @@ export const CATEGORIES_V3: CategorySeed[] = [
 ]
 
 /**
+ * Kategorien-Set ab Schritt 17 (PLAN.md Abschnitt 28): dazu „Essen auswärts“ und „Hausstand“ im Bereich „Weitere
+ * Ausgaben“ – nicht „Lebensmittel“, sonst hielte die Prognose einen Restaurantbesuch für einen Wocheneinkauf.
+ * „Sonstiges“ nennt statt Elektrogeräten nur noch Unterhaltungselektronik: Haushaltsgeräte gehören zum Hausstand.
+ * Die Hinweise grenzen gegen die Nachbarn ab (Fertiggerichte aus dem Supermarkt, Geschirr, Putzmittel).
+ */
+const NEW_IN_V4: CategorySeed[] = [
+  {
+    key: 'essen-auswaerts',
+    area: 'other',
+    name: 'Essen auswärts',
+    color: '#662609',
+    hint: 'fertig zubereitete Speisen und Getränke aus Restaurant, Imbiss, Pizzeria, Dönerladen, Café, Kantine oder vom Lieferdienst, vor Ort oder zum Mitnehmen (Pizza, Döner, Burger, Pommes, Menü) – nicht Fertiggerichte, Tiefkühlpizza oder Backwaren aus dem Supermarkt',
+  },
+  {
+    key: 'hausstand',
+    area: 'other',
+    name: 'Hausstand',
+    color: '#0C473E',
+    hint: 'Einrichtung und Anschaffungen für Wohnung, Haus und Garten: Möbel, Teppiche, Lampen, Vorhänge, Bettwäsche und andere Heimtextilien, Deko, Haushaltsgeräte, Werkzeug, Baumarkt- und Gartenartikel – nicht Putz- und Waschmittel und nicht Geschirr oder Töpfe',
+  },
+]
+const OTHER_HINT_V4 = 'eindeutig erkanntes Produkt, das in keine andere Kategorie passt, z. B. Tragetasche, Zeitschrift, Blumen, Kleidung für Erwachsene, Unterhaltungselektronik'
+
+export const CATEGORIES_V4: CategorySeed[] = CATEGORIES_V3.flatMap((c) =>
+  c.key === 'haushalt-drogerie'
+    ? [NEW_IN_V4[0]!, c, NEW_IN_V4[1]!]
+    : c.key === OTHER_CATEGORY_KEY
+      ? [{ ...c, hint: OTHER_HINT_V4 }]
+      : [c],
+)
+
+/**
  * Gleicht die Kategorien mit einer Liste ab: Treffer per `key` (sonst einmalig per Name, für
  * Datenbanken aus der Zeit vor den Schlüsseln) bekommen Name, Farbe, Hinweis, Bereich und
  * Reihenfolge aus der Liste; fehlende werden angelegt. Es wird nie etwas gelöscht, IDs bleiben
@@ -646,6 +678,15 @@ CREATE INDEX ai_usage_receipt ON ai_usage(receipt_id);
       // aus „keine Fotos“ zu schließen: Für ihn gibt es keine gedruckte Summe zu prüfen, und zwei Einträge von Hand
       // sind nie Duplikate voneinander. Alle vorhandenen Bons stammen von Fotos.
       db.exec("ALTER TABLE receipts ADD COLUMN origin TEXT NOT NULL DEFAULT 'photo' CHECK (origin IN ('photo', 'manual'))")
+    },
+  },
+  {
+    version: 17,
+    name: 'Kategorien Essen auswärts und Hausstand',
+    up(db) {
+      // PLAN.md Abschnitt 28: zwei neue Kategorien per Schlüssel, alle IDs bleiben. Nichts wird neu eingeordnet –
+      // was bisher woanders steht (meist „Sonstiges“), sortiert der Nutzer um oder lässt „Sonstiges neu prüfen“.
+      syncCategories(db, CATEGORIES_V4)
     },
   },
 ]

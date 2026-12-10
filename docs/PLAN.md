@@ -2258,3 +2258,45 @@ Bon `photo`, Integrität ok.
 `<datalist>`, natives Datumsfeld, Fokus im Betragsfeld nach dem Öffnen – iOS öffnet die Tastatur ohne Tippen nicht),
 VoiceOver, die Druckausgabe mit Einträgen von Hand (kein eigener Test, gleiche Abfragen wie jeder Bon), „Nachtragen“
 für Positionen von Hand mit dem echten Modell.
+
+## 28. Kategorien „Essen auswärts“ und „Hausstand“
+
+Auftrag des Besitzers (2026-12-10): eine Kategorie für Essen, das man sich holt oder im Restaurant isst (Pizza, Döner),
+und eine für Anschaffungen für Wohnung und Haus (Teppiche, Möbel). Beides stand bisher in „Sonstiges“ oder, bei
+fertigem Essen, unter „Vorräte & Fertiges“.
+
+### Entschieden bei der Umsetzung
+
+- **Namen:** „Essen auswärts“ (`essen-auswaerts`; der Besitzer nannte „Restaurant / Essen auswärts“ – gekürzt, weil der
+  Name auf Kacheln und Chips steht) und „Hausstand“ (`hausstand`).
+- **Bereich „Weitere Ausgaben“, nicht „Lebensmittel“:** Die Prognose erkennt Wocheneinkäufe an den Ausgaben für
+  Lebensmittel (`tripDays`); ein Restaurantbesuch sähe sonst wie ein Wocheneinkauf aus. Die Gesundheit ist davon
+  unabhängig – ein Döner mit Namen wird eingestuft wie jeder Artikel.
+- **Reihenfolge** in Auswahl und Prompt: Essen auswärts, Haushalt & Drogerie, Hausstand, Baby & Kind, Tanken & Auto,
+  Tabak, Sonstiges.
+- **Hinweise fürs Modell** grenzen gegen die Nachbarn ab: Essen auswärts ist fertig Zubereitetes aus Restaurant, Imbiss
+  oder Lieferdienst, nicht Fertiggerichte, Tiefkühlpizza oder Backwaren aus dem Supermarkt; Hausstand ist Einrichtung
+  und Anschaffung (Möbel, Teppiche, Lampen, Heimtextilien, Deko, Haushaltsgeräte, Werkzeug, Baumarkt, Garten), nicht
+  Putzmittel und nicht Geschirr oder Töpfe (bleiben bei Haushalt & Drogerie, so ist es gemessen). „Sonstiges“ nennt
+  statt „Elektrogeräte“ nur noch „Unterhaltungselektronik“.
+- **Nichts wird neu eingeordnet.** Schritt 17 legt nur die Kategorien an (`CATEGORIES_V4`, IDs bleiben). Was schon in
+  „Sonstiges“ steht, sortiert der Besitzer um oder lässt es mit „Sonstiges neu prüfen“ (Prüfliste) neu vorschlagen;
+  gemerkte Regeln bleiben, bis er sie durch eine neue Zuordnung ersetzt.
+- **Farben:** Rotbraun und Petrol, siehe DESIGN.md „Palette und Kontrast“.
+
+### Geprüft und nicht geprüft
+
+Ohne Modellaufrufe. Tests: Migration 17 (IDs, Positionen und Regeln bleiben, Reihenfolge, beide als Regel möglich).
+In headless Chromium mit dem Mock auf erfundenen Vorführdaten, 390 und 1440 px, hell und dunkel: zwei Einträge von
+Hand in den neuen Kategorien, Kacheln der Übersicht in den Farben der Palette, Auswahl im Formular (beide unter
+„Weitere Ausgaben“), Eintrag, Positionen.
+
+**Nicht gemessen:** das Einordnen mit dem echten Modell. Die neuen Kategorien und Hinweise stehen im Prompt des
+Klassifizierers und in den Optionen der Decisions API – nach AGENTS.md („Messen statt schätzen“) gehört dazu ein Lauf
+mit `scripts/eval-classify.ts` (das Werkzeug nimmt jetzt `CATEGORIES_V4`). Er braucht den API-Key und die Testdaten
+des Besitzers und ist nicht gelaufen. Offen ist damit vor allem, ob Artikel aus dem Supermarkt (Tiefkühlpizza,
+Fertiggerichte, belegte Brötchen) weiter bei Vorräte & Fertiges bzw. Backwaren landen und ob der Anteil automatischer
+Zuordnungen (bisher 95 %) hält. Die Referenz enthält keinen Restaurant- und keinen Möbel-Bon; ob das Modell solche
+Bons richtig einordnet, zeigt erst ein echter. Die Händlerart kennt kein Restaurant (`MerchantType`), das Modell sieht
+dort „sonstiges Geschäft“. Nicht geprüft außerdem: iPhone Safari, die Druckausgabe und die Prognosen mit Positionen in
+den neuen Kategorien.

@@ -9,6 +9,7 @@ import {
   CATEGORIES_V1,
   CATEGORIES_V2,
   CATEGORIES_V3,
+  CATEGORIES_V4,
   MigrationError,
   migrate,
   migrations,
@@ -74,7 +75,7 @@ describe('migrate', () => {
       expect(columns(db, table).length).toBeGreaterThan(0)
     }
     const cats = db.prepare('SELECT key, name, sort FROM categories ORDER BY sort').all() as Array<{ key: string; name: string }>
-    expect(cats.map((c) => c.key)).toEqual(CATEGORIES_V3.map((c) => c.key))
+    expect(cats.map((c) => c.key)).toEqual(CATEGORIES_V4.map((c) => c.key))
   })
 
   it('erkennt eine Datenbank ohne user_version als Version 1 und behält alle Daten', () => {
@@ -88,7 +89,7 @@ describe('migrate', () => {
     // Kategorien per Name gefunden: gleiche IDs, Schlüssel gesetzt, Hinweis aus der Liste.
     const bread = db.prepare("SELECT id, key, hint FROM categories WHERE name = 'Backwaren'").get() as { id: number; key: string; hint: string }
     expect(bread).toEqual({ id: 4, key: 'backwaren', hint: CATEGORIES_V2.find((c) => c.key === 'backwaren')!.hint })
-    expect(db.prepare('SELECT count(*) AS n FROM categories').get()).toEqual({ n: CATEGORIES_V3.length })
+    expect(db.prepare('SELECT count(*) AS n FROM categories').get()).toEqual({ n: CATEGORIES_V4.length })
   })
 
   it('sichert eine bestehende Datenbank vor dem ersten ausstehenden Schritt', () => {
@@ -185,9 +186,9 @@ describe('syncCategories', () => {
     migrate(db)
     const before = db.prepare("SELECT id FROM categories WHERE key = 'sonstiges'").get()
     syncCategories(db, [
-      ...CATEGORIES_V3.slice(0, -2),
+      ...CATEGORIES_V4.slice(0, -2),
       { key: 'test-neu', area: 'other', name: 'Testkategorie', color: '#000000', hint: 'nur für den Test' },
-      ...CATEGORIES_V3.slice(-2),
+      ...CATEGORIES_V4.slice(-2),
     ])
     expect(db.prepare("SELECT id FROM categories WHERE key = 'sonstiges'").get()).toEqual(before)
     const keys = (db.prepare('SELECT key FROM categories ORDER BY sort').all() as Array<{ key: string }>).map((c) => c.key)
@@ -375,10 +376,15 @@ INSERT INTO items (id, receipt_id, photo_id, line_no, raw_text, rule_key, name, 
     expect(result.backup).not.toBeNull()
     const after = db.prepare('SELECT id, key, area FROM categories ORDER BY id').all() as Array<{ id: number; key: string; area: string }>
     expect(after.slice(0, before.length)).toEqual(before as typeof after)
-    expect(after.slice(before.length)).toEqual([{ id: before.length + 1, key: 'ausgeschlossen', area: 'excluded' }])
+    // Schritt 6 legt „Ausgeschlossen“ an, Schritt 17 dahinter die zwei neuen Kategorien.
+    expect(after.slice(before.length)).toEqual([
+      { id: before.length + 1, key: 'ausgeschlossen', area: 'excluded' },
+      { id: before.length + 2, key: 'essen-auswaerts', area: 'other' },
+      { id: before.length + 3, key: 'hausstand', area: 'other' },
+    ])
     expect(db.prepare("SELECT name, sort FROM categories WHERE key = 'ausgeschlossen'").get()).toEqual({
       name: 'Ausgeschlossen',
-      sort: CATEGORIES_V3.length - 1,
+      sort: CATEGORIES_V4.length - 1,
     })
     // Spalte ersetzt, ohne Zeilen zu löschen: Regeln (ON DELETE CASCADE) und Kategorien der Positionen bleiben.
     expect(db.prepare('SELECT rule_key, category_id FROM rules').all()).toEqual(rules)
@@ -728,6 +734,46 @@ describe('Schritt Einkauf ohne Bon von Hand eintragen', () => {
     migrate(db, { backupDir: tempDir() })
     expect(userVersion(db)).toBe(latest)
     expect(columns(db, 'receipts')).toContain('origin')
+  })
+})
+
+describe('Schritt Kategorien Essen auswärts und Hausstand', () => {
+  const step = migrations.find((m) => m.name === 'Kategorien Essen auswärts und Hausstand')!
+
+  it('legt beide unter „Weitere Ausgaben“ an; IDs, Positionen und Regeln bleiben, „Sonstiges“ und „Ausgeschlossen“ stehen weiter am Ende', () => {
+    expect(step.version).toBe(17)
+    const db = legacyDatabase()
+    migrate(db, { backupDir: tempDir(), steps: migrations.filter((m) => m.version < step.version) })
+    const before = db.prepare('SELECT id, key, name, area FROM categories ORDER BY id').all() as Array<{ id: number; key: string; name: string; area: string }>
+    const items = db.prepare('SELECT * FROM items ORDER BY id').all()
+    const rules = db.prepare('SELECT * FROM rules ORDER BY rule_key').all()
+    migrate(db, { backupDir: tempDir(), steps: migrations.filter((m) => m.version <= step.version) })
+    expect(userVersion(db)).toBe(step.version)
+    const after = db.prepare('SELECT id, key, name, area FROM categories ORDER BY id').all() as typeof before
+    expect(after.slice(0, before.length)).toEqual(before)
+    expect(after.slice(before.length)).toEqual([
+      { id: before.length + 1, key: 'essen-auswaerts', name: 'Essen auswärts', area: 'other' },
+      { id: before.length + 2, key: 'hausstand', name: 'Hausstand', area: 'other' },
+    ])
+    expect(db.prepare('SELECT * FROM items ORDER BY id').all()).toEqual(items)
+    expect(db.prepare('SELECT * FROM rules ORDER BY rule_key').all()).toEqual(rules)
+    const order = (db.prepare('SELECT key FROM categories ORDER BY sort').all() as Array<{ key: string }>).map((c) => c.key)
+    expect(order).toEqual(CATEGORIES_V4.map((c) => c.key))
+    expect(order.slice(-2)).toEqual(['sonstiges', 'ausgeschlossen'])
+    expect(order.slice(order.indexOf('essen-auswaerts'), order.indexOf('hausstand') + 1)).toEqual(['essen-auswaerts', 'haushalt-drogerie', 'hausstand'])
+    // „Sonstiges“ behält alles außer dem Hinweis (Haushaltsgeräte gehören jetzt zum Hausstand).
+    expect((db.prepare("SELECT hint FROM categories WHERE key = 'sonstiges'").get() as { hint: string }).hint).not.toContain('Elektrogeräte')
+    expect(CATEGORIES_V4.length).toBe(CATEGORIES_V3.length + 2)
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
+  it('lässt sich wiederholen und nimmt beide als Regel und als Kategorie einer Position an', () => {
+    const db = openDatabase(':memory:')
+    step.up(db)
+    expect(db.prepare('SELECT count(*) AS n FROM categories').get()).toEqual({ n: CATEGORIES_V4.length })
+    const id = (key: string) => (db.prepare('SELECT id FROM categories WHERE key = ?').get(key) as { id: number }).id
+    db.prepare("INSERT INTO rules (rule_key, category_id) VALUES ('DOENER', ?), ('TEPPICH', ?)").run(id('essen-auswaerts'), id('hausstand'))
+    expect(db.prepare('SELECT count(*) AS n FROM rules').get()).toEqual({ n: 2 })
   })
 })
 

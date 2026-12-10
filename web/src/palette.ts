@@ -18,6 +18,8 @@ export type CategoryKey =
   | 'baby-kind'
   | 'tanken-auto'
   | 'tabak'
+  | 'essen-auswaerts'
+  | 'hausstand'
   | 'sonstiges'
   | 'ausgeschlossen'
 
@@ -47,7 +49,7 @@ const entry = (
   dark: [bg: string, fg: string],
 ): PaletteEntry => ({ key, name, area, light: { bg: light[0], fg: light[1] }, dark: { bg: dark[0], fg: dark[1] } })
 
-/** Die verbindliche Palette. Die ersten neun stammen aus der Vorlage (V1), die letzten drei sind neu. */
+/** Die verbindliche Palette. Die ersten neun stammen aus der Vorlage (V1), die übrigen kamen später dazu. */
 export const PALETTE: Record<CategoryKey, PaletteEntry> = {
   'obst-gemuese': entry('obst-gemuese', 'Obst & Gemüse', 'food', ['#127A2A', '#FFFFFF'], ['#18772F', '#FFFFFF']),
   'fleisch-fisch': entry('fleisch-fisch', 'Fleisch & Fisch', 'food', ['#C8312F', '#FFFFFF'], ['#C23633', '#FFFFFF']),
@@ -61,6 +63,10 @@ export const PALETTE: Record<CategoryKey, PaletteEntry> = {
   'baby-kind': entry('baby-kind', 'Baby & Kind', 'other', ['#AD8DFD', '#1C0B45'], ['#A188FF', '#170838']),
   'tanken-auto': entry('tanken-auto', 'Tanken & Auto', 'other', ['#3A2278', '#FFFFFF'], ['#4F3680', '#FFFFFF']),
   tabak: entry('tabak', 'Tabak', 'other', ['#833D74', '#FFFFFF'], ['#9D448F', '#FFFFFF']),
+  // Seit Schritt 17 (PLAN.md Abschnitt 28): zwei dunkle Töne außerhalb der Violett-Familie – dort war kein Platz
+  // mehr, der sich von allen anderen unterscheidet (Rotbraun und Petrol, geprüft wie die übrigen, docs/DESIGN.md).
+  'essen-auswaerts': entry('essen-auswaerts', 'Essen auswärts', 'other', ['#662609', '#FFFFFF'], ['#733216', '#FFFFFF']),
+  hausstand: entry('hausstand', 'Hausstand', 'other', ['#0C473E', '#FFFFFF'], ['#144D44', '#FFFFFF']),
   sonstiges: entry('sonstiges', 'Sonstiges', 'other', ['#A3A3A3', '#111111'], ['#9C9C9C', '#0E0E0E']),
   // „Nicht im Haushaltsbuch“ (PLAN.md Abschnitt 14): keine Farbe, sondern eine helle bzw. dunkle
   // graue Fläche, die das Stylesheet schraffiert (`.cat-excluded`, Streifen --hatch). Kontrast der
@@ -84,7 +90,9 @@ export const CHART_ORDER: CategoryKey[] = [
   'haushalt-drogerie',
   'baby-kind',
   'tanken-auto',
+  'hausstand',
   'tabak',
+  'essen-auswaerts',
   'sonstiges',
   // kommt in keinem Diagramm vor; steht nur hier, damit der Rang definiert ist
   'ausgeschlossen',

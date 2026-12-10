@@ -39,7 +39,7 @@ import type { CategoryRow } from '../server/db.ts'
 import { alignLines, type RunFile } from '../server/eval-score.ts'
 import { normalizeKind } from '../server/lines.ts'
 import { decideCategory, decideHealth, type ClassifierMode } from '../server/logic.ts'
-import { CATEGORIES_V2, OTHER_CATEGORY_KEY } from '../server/migrations.ts'
+import { CATEGORIES_V4, EXCLUDED_AREA, OTHER_CATEGORY_KEY } from '../server/migrations.ts'
 import { costMicroUsd } from '../server/pricing.ts'
 import { evalDir, fail, flag, intFlag, loadTruth, parseArgs, runDirs, selectReceipts } from './eval-common.ts'
 
@@ -119,7 +119,8 @@ interface ResultFile {
 }
 
 function seedCategories(): CategoryRow[] {
-  return CATEGORIES_V2.map((c, i) => ({ id: i + 1, key: c.key, name: c.name, color: c.color, hint: c.hint, area: c.area ?? 'other' }))
+  // das aktuelle Set, wie das Modell es sieht (ohne „Ausgeschlossen“)
+  return CATEGORIES_V4.filter((c) => c.area !== EXCLUDED_AREA).map((c, i) => ({ id: i + 1, key: c.key, name: c.name, color: c.color, hint: c.hint, area: c.area ?? 'other' }))
 }
 
 function casesFromTruth(namesVariant: string | undefined, categories: CategoryRow[], only: string | undefined): ReceiptCases[] {

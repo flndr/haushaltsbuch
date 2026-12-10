@@ -640,6 +640,13 @@ Tabellen und die Auswertung über alles unverändert, jeder Bon `photo`, Integri
 des Sheets), VoiceOver, die Druckausgabe mit Einträgen von Hand, „Nachtragen“ für Positionen von Hand mit dem echten
 Modell.
 
+Stand 2026-12-10, Kategorien „Essen auswärts“ und „Hausstand“ (PLAN.md Abschnitt 28, Schritt 17): ohne Modellaufrufe.
+Migration getestet (IDs, Positionen, Regeln bleiben), Oberfläche in headless Chromium mit dem Mock auf erfundenen
+Vorführdaten (390 und 1440 px, hell und dunkel: Kacheln, Auswahl, Eintrag, Positionen), Farben mit dem Palettenprüfer.
+**Nicht gemessen:** das Einordnen mit dem echten Modell – die neuen Kategorien und Hinweise stehen im Prompt, ein Lauf
+mit `scripts/eval-classify.ts` (nimmt jetzt `CATEGORIES_V4`) steht aus. Bis dahin ist offen, ob Supermarkt-Artikel
+wie Tiefkühlpizza oder Fertiggerichte weiter richtig landen und ob 95 % automatisch bleiben.
+
 Nicht geprüft sind echte Handyfotos in voller iPhone-Auflösung, EXIF-Datum und `lastModified`
 aus Safari (nur mit erzeugten Dateien und Tests), ob das iPhone dieselbe Aufnahme zweimal
 bytegleich hochlädt, neue lange Bons über mehrere echte

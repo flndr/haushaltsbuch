@@ -41,7 +41,7 @@ export const ui = {
   },
   categories: {
     title: { en: 'Colour means category', de: 'Farbe heißt Kategorie' },
-    listLabel: { en: 'The twelve categories', de: 'Die zwölf Kategorien' },
+    listLabel: { en: 'The fourteen categories', de: 'Die vierzehn Kategorien' },
     signal: { en: 'Amber means only one thing: this needs you.', de: 'Amber heißt nur eines: Das braucht dich.' },
   },
   // Regler im Band „Design“: wechselt nur die Bildschirmfotos der App, nicht die Seite (die schaltet Sonne / Mond oben).
@@ -89,8 +89,8 @@ export const features = {
     label: { en: 'Sorting', de: 'Einordnen' },
     title: { en: 'It asks only when it is unsure', de: 'Gefragt wird nur im Zweifel' },
     body: {
-      en: 'Every item lands in one of twelve categories. Two models vote; only a confident answer is filed by itself. Everything else waits in the review queue with a suggestion.',
-      de: 'Jeder Artikel landet in einer von zwölf Kategorien. Zwei Modelle stimmen ab; nur bei einer sicheren Antwort ordnet die App von selbst ein. Alles andere wartet mit einem Vorschlag unter „Prüfen“.',
+      en: 'Every item lands in one of fourteen categories. Two models vote; only a confident answer is filed by itself. Everything else waits in the review queue with a suggestion.',
+      de: 'Jeder Artikel landet in einer von vierzehn Kategorien. Zwei Modelle stimmen ab; nur bei einer sicheren Antwort ordnet die App von selbst ein. Alles andere wartet mit einem Vorschlag unter „Prüfen“.',
     },
     list: [
       { icon: 'question', en: '**One question per card,** answered with a tap', de: '**Eine Frage pro Karte,** mit einem Tipp beantwortet' },
@@ -143,7 +143,7 @@ export const features = {
   },
 } satisfies Record<string, Feature>;
 
-/** Die zwölf Kategorien mit Fläche und Schrift wie in der App (web/src/palette.ts), hell und dunkel. Namen deutsch
+/** Die vierzehn Kategorien mit Fläche und Schrift wie in der App (web/src/palette.ts), hell und dunkel. Namen deutsch
  *  wie in der App. */
 export const categories: [name: string, light: [bg: string, fg: string], dark: [bg: string, fg: string]][] = [
   ['Obst & Gemüse', ['#127A2A', '#FFFFFF'], ['#18772F', '#FFFFFF']],
@@ -157,6 +157,8 @@ export const categories: [name: string, light: [bg: string, fg: string], dark: [
   ['Baby & Kind', ['#AD8DFD', '#1C0B45'], ['#A188FF', '#170838']],
   ['Tanken & Auto', ['#3A2278', '#FFFFFF'], ['#4F3680', '#FFFFFF']],
   ['Tabak', ['#833D74', '#FFFFFF'], ['#9D448F', '#FFFFFF']],
+  ['Essen auswärts', ['#662609', '#FFFFFF'], ['#733216', '#FFFFFF']],
+  ['Hausstand', ['#0C473E', '#FFFFFF'], ['#144D44', '#FFFFFF']],
   ['Sonstiges', ['#A3A3A3', '#111111'], ['#9C9C9C', '#0E0E0E']],
 ];
 

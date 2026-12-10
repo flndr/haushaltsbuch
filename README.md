@@ -83,9 +83,9 @@ README is in English.
 
 ### Sorting and review
 
-- **Twelve categories** in two areas: food (Obst & Gemüse, Fleisch & Fisch, Milchprodukte & Eier, Backwaren, Süßes &
-  Snacks, Getränke, Vorräte & Fertiges) and other spending (Haushalt & Drogerie, Baby & Kind, Tanken & Auto, Tabak,
-  Sonstiges).
+- **Fourteen categories** in two areas: food (Obst & Gemüse, Fleisch & Fisch, Milchprodukte & Eier, Backwaren, Süßes &
+  Snacks, Getränke, Vorräte & Fertiges) and other spending (Essen auswärts, Haushalt & Drogerie, Hausstand, Baby &
+  Kind, Tanken & Auto, Tabak, Sonstiges).
 - **Rules first, then two models.** Remembered rules match the normalised receipt text. Everything else goes to the
   classifier with the whole receipt as context. By default an LLM (`gpt-6-luna`) and the OpenAI Decisions API vote in
   parallel; an item is filed automatically only if Decisions is at least 70 % sure, or both agree and the LLM is at

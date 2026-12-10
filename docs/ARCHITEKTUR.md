@@ -136,6 +136,7 @@ Datei, nur wenn ein Foto oder Bon gelöscht wird.
 | 14 | Nachlesen nachholen (PLAN.md Abschnitt 22): `photos.catch_up` und `catch_up_line`; vorhandene Fotos bleiben `NULL` (haben nie gewartet) |
 | 15 | Ein Upload, drei Bilder (PLAN.md Abschnitt 24): `photos.original_file` und `preview_file`; vorhandene Fotos bleiben `NULL` (kein Original, Vorschau beim ersten Abruf), keine Datei wird angelegt oder verschoben |
 | 16 | Einkauf ohne Bon von Hand eintragen (PLAN.md Abschnitt 27): `receipts.origin` (`photo`/`manual`); alle vorhandenen Bons sind `photo`, sonst ändert sich nichts |
+| 17 | Kategorien „Essen auswärts“ (`essen-auswaerts`) und „Hausstand“ (`hausstand`) unter Weitere Ausgaben (PLAN.md Abschnitt 28), per `syncCategories` mit `CATEGORIES_V4`; neuer Hinweis für „Sonstiges“; alle IDs bleiben, nichts wird neu eingeordnet |
 
 - **`photos`** – ein hochgeladenes Foto. `batch_id` und `seq` halten Upload und Reihenfolge
   fest, `hint` (`auto`/`continue`/`new`) den Wunsch aus der Kamera, `status` den Stand:
@@ -225,7 +226,8 @@ Datei, nur wenn ein Foto oder Bon gelöscht wird.
   Farbe und einem Hinweistext für das Modell. Set ab Schritt 4 (`CATEGORIES_V2`): Obst & Gemüse,
   Fleisch & Fisch, Milchprodukte & Eier, Backwaren, Süßes & Snacks, Getränke, Vorräte & Fertiges |
   Haushalt & Drogerie, Baby & Kind, Tanken & Auto, Tabak, Sonstiges; ab Schritt 6 (`CATEGORIES_V3`)
-  dazu „Ausgeschlossen“ (`key = ausgeschlossen`, `area = excluded`). Neue oder geänderte Kategorien
+  dazu „Ausgeschlossen“ (`key = ausgeschlossen`, `area = excluded`); ab Schritt 17 (`CATEGORIES_V4`,
+  PLAN.md Abschnitt 28) dazu „Essen auswärts“ und „Hausstand“ unter Weitere Ausgaben. Neue oder geänderte Kategorien
   kommen als Migration mit `syncCategories` (Abgleich per `key`, IDs bleiben). Die Oberfläche nimmt
   die Farben aus `web/src/palette.ts`; die Datenbankfarbe ist nur der Rückfall.
 - **`receipts.excluded`** (seit Schritt 6) – Schalter „Ganzen Bon ausschließen“. Die Kategorien

@@ -275,6 +275,8 @@ der Unterzeile, im Chip als Text). Amber ist keine Kategorie und erscheint nie a
 | `baby-kind` | Baby & Kind | Weitere | `#AD8DFD` / `#1C0B45` | 6,77 | `#A188FF` / `#170838` | 6,63 |
 | `tanken-auto` | Tanken & Auto | Weitere | `#3A2278` / `#FFFFFF` | 12,50 | `#4F3680` / `#FFFFFF` | 9,67 |
 | `tabak` | Tabak | Weitere | `#833D74` / `#FFFFFF` | 7,28 | `#9D448F` / `#FFFFFF` | 5,74 |
+| `essen-auswaerts` | Essen auswärts | Weitere | `#662609` / `#FFFFFF` | 11,38 | `#733216` / `#FFFFFF` | 9,56 |
+| `hausstand` | Hausstand | Weitere | `#0C473E` / `#FFFFFF` | 10,57 | `#144D44` / `#FFFFFF` | 9,66 |
 | `sonstiges` | Sonstiges (bewusst grau) | Weitere | `#A3A3A3` / `#111111` | 7,49 | `#9C9C9C` / `#0E0E0E` | 7,03 |
 | `ausgeschlossen` | Ausgeschlossen (schraffiert, keine Farbe) | Nicht im Haushaltsbuch | `#E3E3E3` / `#111111` | 14,71 (Streifen 10,05) | `#2A2A2A` / `#F2F2F2` | 12,82 (Streifen 7,92) |
 
@@ -291,6 +293,16 @@ Geprüft mit dem Palettenprüfer der Skill „dataviz“ (OKLab, Farbsehschwäch
 Getränke, Milch, Backwaren, Süßes, Fleisch, Vorräte, dann die Weiteren – nie nach Kategorie-ID (Süßes neben
 Getränken wäre ΔE 1,6 bei Deuteranopie). Mehrere helle Flächen haben gegen den Grund nur 2:1 – deshalb tragen
 Kategorieflächen immer ihren Namen.
+
+**Essen auswärts und Hausstand** (seit Schritt 17, PLAN.md Abschnitt 28) gehören zu „Weitere Ausgaben“, liegen aber
+außerhalb der Violett-Familie: Dort war kein Ton mehr frei, der sich von allen anderen unterscheidet. Gesucht wurde
+über den ganzen Farbkreis (OKLCH, mit dem Palettenprüfer); weit genug von allen zwölf entfernt sind nur dunkle Töne –
+ein Rotbraun und ein Petrol. Abstand zur nächsten Kategorie hell ΔE 16,4 (Essen auswärts ↔ Tabak) und 16,9 (Hausstand
+↔ Tanken & Auto), bei Farbsehschwäche 14,0 und 9,0; dunkel 16,7 und 15,1, bei Farbsehschwäche 9,2 und 7,1.
+Untereinander ΔE 15,0 (hell) und 15,1 (dunkel), bei Farbsehschwäche nur 7,7 und 7,0 – deshalb stehen sie in
+`CHART_ORDER` nicht nebeneinander (Tanken, Hausstand, Tabak, Essen auswärts, Sonstiges: schlechtester Nachbar bei
+Farbsehschwäche 9,2 hell, 10,5 dunkel). Im Dunkelmodus haben beide gegen die Karte nur etwa 1,8:1, wie Tanken & Auto;
+aufgehellt wären sie von Fleisch & Fisch und Obst & Gemüse nicht mehr zu trennen. Die Fläche trägt immer ihren Namen.
 
 Unklassifiziert ist keine Farbe, sondern gestrichelt mit „?“ (Kachel `.tile-none`, Punkt `.dot-none`). In Balken
 (Prognosen `.fc-cbar-none`) ist es eine durchgehende Fläche in Nebentext-Grau (`--ink-2`), nie schraffiert; der Name
